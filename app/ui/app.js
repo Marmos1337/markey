@@ -1846,7 +1846,13 @@ if (!invoke) {
   // A failed first read still has to put a page on screen.
   refresh()
     .catch((error) => console.error("could not read the settings", error))
-    .finally(() => showPage(PAGE_TITLES[initial] ? initial : "general"));
+    .finally(() => {
+      showPage(PAGE_TITLES[initial] ? initial : "general");
+      // The window waits for this before it appears. A hidden page gets no
+      // animation frames, so reading the layout stands in for the first paint.
+      void document.body.offsetHeight;
+      invoke("page_drawn").catch(() => {});
+    });
   setInterval(() => {
     if (!document.hidden && state) pollLiveFields();
   }, 2000);

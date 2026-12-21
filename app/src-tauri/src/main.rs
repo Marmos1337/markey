@@ -27,7 +27,7 @@ use rekey_core::model::{ExtendedWords, Models};
 use service::{Runtime, SharedEngine};
 use settings::Settings;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
@@ -791,19 +791,51 @@ fn ensure_run_key() {
     }
 }
 
+/// What the login entry adds to the command, so a start by the system stays in
+/// the tray. A start by hand has no such mark and opens the window: without one
+/// the program looks as if it did not start at all.
+const AT_LOGIN: &str = "--at-login";
+
+fn started_at_login(mut args: impl Iterator<Item = String>) -> bool {
+    args.any(|arg| arg == AT_LOGIN)
+}
+
 /// Is the setting on with no working entry in the Run key? The uninstaller
 /// removes the entry and keeps the settings, so after a reinstall the switch
 /// said "on" and MarKey did not start at login. An entry without quotes does
-/// not work either once the profile path has a space in it.
+/// not work either once the profile path has a space in it, and one from
+/// before 0.3.3 lacks the mark of a start by the system.
 #[cfg(any(windows, test))]
 fn login_entry_lost(wanted: bool, entry: Option<&str>) -> bool {
-    wanted && !entry.is_some_and(|command| command.starts_with('"'))
+    wanted && !entry.is_some_and(|command| command.starts_with('"') && command.ends_with(AT_LOGIN))
 }
 
-/// The Run value for `exe`. MarKey registers no launch arguments.
+/// The Run value for `exe`.
 #[cfg(any(windows, test))]
 fn run_command(exe: &str) -> String {
-    format!("\"{exe}\"")
+    format!("\"{exe}\" {AT_LOGIN}")
+}
+
+/// Does this login item start MarKey without the mark? Items written before
+/// 0.3.3 do.
+#[cfg(any(target_os = "macos", test))]
+fn launch_agent_outdated(plist: &str) -> bool {
+    !plist.contains(AT_LOGIN)
+}
+
+/// Rewrite the login item of an earlier version. One that is not there stays
+/// away: the person may have removed it.
+#[cfg(target_os = "macos")]
+fn refresh_launch_agent(app: &AppHandle) {
+    let Some(home) = dirs::home_dir() else {
+        return;
+    };
+    let path = home
+        .join("Library/LaunchAgents")
+        .join(format!("{}.plist", app.package_info().name));
+    if std::fs::read_to_string(path).is_ok_and(|plist| launch_agent_outdated(&plist)) {
+        apply_launch_at_login(app, true);
+    }
 }
 
 /// What the Run key holds for MarKey, when it holds anything.
@@ -1164,10 +1196,10 @@ fn install_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), Stri
     Ok(())
 }
 
-/// With update checks on: one check shortly after launch, then daily. A
-/// newer version opens the settings window, where the dialog shows it.
+/// With update checks on: one check shortly after launch, then daily. A newer
+/// version gets a line at the top of the tray menu and waits in the settings
+/// window; it never takes the keyboard from the program the person is in.
 fn spawn_update_checks(app: &AppHandle) {
-    use std::sync::atomic::AtomicBool;
     static RUNNING: AtomicBool = AtomicBool::new(false);
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
@@ -1189,8 +1221,8 @@ fn spawn_update_checks(app: &AppHandle) {
                 match check_update(state, false) {
                     Ok(Some(update)) => {
                         log::info!("update {} is available", update.version);
-                        let window = handle.clone();
-                        let _ = handle.run_on_main_thread(move || show_settings(&window));
+                        let tray = handle.clone();
+                        let _ = handle.run_on_main_thread(move || refresh_tray(&tray));
                     }
                     Ok(None) => {}
                     Err(e) => log::warn!("{e}"),
@@ -1237,7 +1269,44 @@ fn apply_window_material(window: &tauri::WebviewWindow) -> bool {
     false
 }
 
+/// Has the settings page drawn itself, and is somebody waiting for it?
+static PAGE_DRAWN: AtomicBool = AtomicBool::new(false);
+static PAGE_WANTED: AtomicBool = AtomicBool::new(false);
+
+/// How long a window waits for its page before it is shown anyway.
+const PAGE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Open the settings window, or, while its page is still loading, as soon as
+/// the page is there: an empty window looks broken.
 fn show_settings(app: &AppHandle) {
+    if PAGE_DRAWN.load(Ordering::SeqCst) {
+        return present_settings(app);
+    }
+    if PAGE_WANTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(PAGE_PATIENCE);
+        if !PAGE_DRAWN.swap(true, Ordering::SeqCst) {
+            log::warn!("the settings page is slow; showing the window without it");
+            let window = handle.clone();
+            let _ = handle.run_on_main_thread(move || present_settings(&window));
+        }
+    });
+}
+
+/// The page has drawn its first screen.
+#[tauri::command]
+fn page_drawn(app: AppHandle) {
+    let first = !PAGE_DRAWN.swap(true, Ordering::SeqCst);
+    if first && PAGE_WANTED.load(Ordering::SeqCst) {
+        let window = app.clone();
+        let _ = app.run_on_main_thread(move || present_settings(&window));
+    }
+}
+
+fn present_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("settings") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -1284,6 +1353,9 @@ fn save_config(app: &AppHandle, settings: &Arc<Mutex<Settings>>, config: Config)
 
 /// The tray items whose text or state follows the settings.
 struct TrayItems {
+    menu: Menu<tauri::Wry>,
+    /// In the menu only while an update waits.
+    update: MenuItem<tauri::Wry>,
     toggle: CheckMenuItem<tauri::Wry>,
     exclude: MenuItem<tauri::Wry>,
 }
@@ -1305,6 +1377,31 @@ fn refresh_tray(app: &AppHandle) {
         None => "Не исправлять в текущем приложении".to_string(),
     };
     let _ = items.exclude.set_text(label);
+
+    let waiting = state
+        .update
+        .lock()
+        .ok()
+        .and_then(|u| u.as_ref().map(|u| u.version.clone()));
+    let shown = items.menu.get(items.update.id()).is_some();
+    if let Some(version) = &waiting {
+        let _ = items.update.set_text(update_label(version));
+    }
+    let _ = match (&waiting, shown) {
+        (Some(_), false) => items.menu.prepend(&items.update),
+        (None, true) => items.menu.remove(&items.update),
+        _ => Ok(()),
+    };
+    if let Some(tray) = app.tray_by_id("markey") {
+        let _ = tray.set_tooltip(Some(match &waiting {
+            Some(version) => format!("MarKey: вышла версия {version}"),
+            None => "MarKey".to_string(),
+        }));
+    }
+}
+
+fn update_label(version: &str) -> String {
+    format!("Обновить до {version}…")
 }
 
 /// The menu bar icon: the MarKey keycap, or the current layout's badge.
@@ -1436,6 +1533,8 @@ fn build_tray(app: &AppHandle, engine: SharedEngine) -> tauri::Result<()> {
         ],
     )?;
     app.manage(TrayItems {
+        menu: menu.clone(),
+        update: MenuItem::with_id(app, "update", "Обновить…", true, None::<&str>)?,
         toggle: toggle.clone(),
         exclude: exclude.clone(),
     });
@@ -1472,7 +1571,7 @@ fn build_tray(app: &AppHandle, engine: SharedEngine) -> tauri::Result<()> {
                     state.runtime.perform(action);
                 }
             }
-            "settings" => show_settings(app),
+            "settings" | "update" => show_settings(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -1504,9 +1603,10 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![AT_LOGIN]),
         ))
         .invoke_handler(tauri::generate_handler![
+            page_drawn,
             get_state,
             list_apps,
             describe_app,
@@ -1564,6 +1664,10 @@ fn main() {
                         apply_launch_at_login(&handle, true);
                     }
                 }
+            }
+            #[cfg(target_os = "macos")]
+            if settings.launch_at_login {
+                refresh_launch_agent(&handle);
             }
             if let Err(e) = settings.save() {
                 log::warn!("cannot save settings: {e}");
@@ -1704,9 +1808,14 @@ fn main() {
                 })
                 .ok();
 
-            // First run, or permission still missing: show the window so the
-            // user is not left with a silent menu bar icon.
-            if first_run || !rekey_hook::platform::has_permission() {
+            // Only a start by the system stays in the tray. The first run, a
+            // missing permission and a start by hand open the window, so nobody
+            // is left with an icon they did not notice. A link decides for
+            // itself.
+            let args: Vec<String> = std::env::args().collect();
+            let by_hand =
+                !started_at_login(args.iter().cloned()) && !identity::carries_link(&args);
+            if first_run || by_hand || !rekey_hook::platform::has_permission() {
                 show_settings(&handle);
             }
             Ok(())
@@ -1725,6 +1834,9 @@ fn main() {
             tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => {
                 api.prevent_exit();
             }
+            // MarKey opened from Finder or Launchpad while it already runs.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => show_settings(app),
             tauri::RunEvent::Exit => {
                 flush_stats(app);
                 if let (Some(state), Some(snapshot)) =
@@ -1766,11 +1878,28 @@ mod tests {
 
     #[test]
     fn a_lost_autostart_entry_is_restored_only_when_the_setting_is_on() {
-        let quoted = r#""C:\Users\Ivan Petrov\AppData\Local\MarKey\markey.exe""#;
+        let quoted = r#""C:\Users\Ivan Petrov\AppData\Local\MarKey\markey.exe" --at-login"#;
         assert!(login_entry_lost(true, None), "removed by the uninstaller");
         assert!(!login_entry_lost(true, Some(quoted)));
         assert!(!login_entry_lost(false, None), "turned off on purpose");
         assert!(!login_entry_lost(false, Some(quoted)));
+    }
+
+    #[test]
+    fn an_entry_from_before_the_login_mark_is_rewritten() {
+        let old = r#""C:\Users\Ivan\AppData\Local\MarKey\markey.exe""#;
+        assert!(login_entry_lost(true, Some(old)));
+        assert!(launch_agent_outdated(
+            "<array><string>/Applications/MarKey.app/Contents/MacOS/markey</string></array>"
+        ));
+        assert!(!launch_agent_outdated("<string>--at-login</string>"));
+    }
+
+    #[test]
+    fn only_a_start_by_the_system_stays_in_the_tray() {
+        let args = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        assert!(started_at_login(args(&["markey", "--at-login"]).into_iter()));
+        assert!(!started_at_login(args(&["markey"]).into_iter()));
     }
 
     #[test]
@@ -1781,9 +1910,9 @@ mod tests {
     }
 
     #[test]
-    fn the_autostart_command_is_the_quoted_path() {
+    fn the_autostart_command_is_the_quoted_path_and_the_mark() {
         let command = run_command(r"C:\Users\Ivan Petrov\MarKey\markey.exe");
-        assert_eq!(command, r#""C:\Users\Ivan Petrov\MarKey\markey.exe""#);
+        assert_eq!(command, r#""C:\Users\Ivan Petrov\MarKey\markey.exe" --at-login"#);
         assert!(!login_entry_lost(true, Some(&command)));
     }
 
