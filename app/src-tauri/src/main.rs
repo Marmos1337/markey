@@ -1422,10 +1422,12 @@ fn refresh_tray(app: &AppHandle) {
         Some(version) => format!("MarKey: вышла версия {version}"),
         None => "MarKey".to_string(),
     };
-    if let (Some(tray), Ok(mut shown)) = (app.tray_by_id("markey"), items.tooltip.lock()) {
-        if *shown != tooltip {
-            let _ = tray.set_tooltip(Some(tooltip.as_str()));
-            *shown = tooltip;
+    if let Some(tray) = app.tray_by_id("markey") {
+        if let Ok(mut shown) = items.tooltip.lock() {
+            if *shown != tooltip {
+                let _ = tray.set_tooltip(Some(tooltip.as_str()));
+                *shown = tooltip;
+            }
         }
     }
 }
