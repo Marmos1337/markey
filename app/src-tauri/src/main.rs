@@ -833,7 +833,14 @@ fn refresh_launch_agent(app: &AppHandle) {
     let path = home
         .join("Library/LaunchAgents")
         .join(format!("{}.plist", app.package_info().name));
-    if std::fs::read_to_string(path).is_ok_and(|plist| launch_agent_outdated(&plist)) {
+    // Only an item that starts this very copy: one run from a disk image must not take it over.
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let exe = exe.to_string_lossy().into_owned();
+    if std::fs::read_to_string(path)
+        .is_ok_and(|plist| launch_agent_outdated(&plist) && plist.contains(&exe))
+    {
         apply_launch_at_login(app, true);
     }
 }
@@ -1033,9 +1040,14 @@ mod preview_tests {
 
     fn detector(config: Config) -> Detector {
         let mut models = Models::new();
-        for (lang, words) in [("en", [("hello", 1000), ("world", 900)]),
-            ("ru", [("привет", 1000), ("мир", 900)])] {
-            models.insert(Model::train(lang, &words.into_iter().map(|(w,n)| (w.to_owned(),n)).collect()));
+        for (lang, words) in [
+            ("en", [("hello", 1000), ("world", 900)]),
+            ("ru", [("привет", 1000), ("мир", 900)]),
+        ] {
+            models.insert(Model::train(
+                lang,
+                &words.into_iter().map(|(w, n)| (w.to_owned(), n)).collect(),
+            ));
         }
         Detector::new(models, config)
     }
@@ -1050,7 +1062,10 @@ mod preview_tests {
 
     #[test]
     fn practice_reports_learned_exceptions_without_overriding_them() {
-        let config = Config { exceptions: vec!["ghbdtn".into()], ..Config::default() };
+        let config = Config {
+            exceptions: vec!["ghbdtn".into()],
+            ..Config::default()
+        };
         let result = preview_text(&detector(config), "ghbdtn ", "us");
         assert_eq!(result.output, "ghbdtn ");
         assert!(!result.changed);
@@ -1059,7 +1074,10 @@ mod preview_tests {
 
     #[test]
     fn practice_respects_paused_corrections() {
-        let config = Config { enabled: false, ..Config::default() };
+        let config = Config {
+            enabled: false,
+            ..Config::default()
+        };
         let result = preview_text(&detector(config), "ghbdtn ", "us");
         assert_eq!(result.output, "ghbdtn ");
         assert!(!result.changed);
@@ -1285,14 +1303,19 @@ fn show_settings(app: &AppHandle) {
     if PAGE_WANTED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // The page may have drawn itself between the two reads, without seeing the wish.
+    if PAGE_DRAWN.load(Ordering::SeqCst) {
+        return present_settings(app);
+    }
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(PAGE_PATIENCE);
         if !PAGE_DRAWN.swap(true, Ordering::SeqCst) {
             log::warn!("the settings page is slow; showing the window without it");
-            let window = handle.clone();
-            let _ = handle.run_on_main_thread(move || present_settings(&window));
         }
+        // Shown either way: presenting twice is harmless, never is not.
+        let window = handle.clone();
+        let _ = handle.run_on_main_thread(move || present_settings(&window));
     });
 }
 
@@ -1354,6 +1377,9 @@ fn save_config(app: &AppHandle, settings: &Arc<Mutex<Settings>>, config: Config)
 /// The tray items whose text or state follows the settings.
 struct TrayItems {
     menu: Menu<tauri::Wry>,
+    /// What the tooltip says now: set again only when it changes, since this
+    /// runs on every move of the mouse over the icon.
+    tooltip: Mutex<String>,
     /// In the menu only while an update waits.
     update: MenuItem<tauri::Wry>,
     toggle: CheckMenuItem<tauri::Wry>,
@@ -1392,11 +1418,15 @@ fn refresh_tray(app: &AppHandle) {
         (None, true) => items.menu.remove(&items.update),
         _ => Ok(()),
     };
-    if let Some(tray) = app.tray_by_id("markey") {
-        let _ = tray.set_tooltip(Some(match &waiting {
-            Some(version) => format!("MarKey: вышла версия {version}"),
-            None => "MarKey".to_string(),
-        }));
+    let tooltip = match &waiting {
+        Some(version) => format!("MarKey: вышла версия {version}"),
+        None => "MarKey".to_string(),
+    };
+    if let (Some(tray), Ok(mut shown)) = (app.tray_by_id("markey"), items.tooltip.lock()) {
+        if *shown != tooltip {
+            let _ = tray.set_tooltip(Some(tooltip.as_str()));
+            *shown = tooltip;
+        }
     }
 }
 
@@ -1534,6 +1564,7 @@ fn build_tray(app: &AppHandle, engine: SharedEngine) -> tauri::Result<()> {
     )?;
     app.manage(TrayItems {
         menu: menu.clone(),
+        tooltip: Mutex::new("MarKey".to_string()),
         update: MenuItem::with_id(app, "update", "Обновить…", true, None::<&str>)?,
         toggle: toggle.clone(),
         exclude: exclude.clone(),
@@ -1595,7 +1626,8 @@ fn main() {
         // A launch carrying a link is that link arriving, which comes through
         // the deep-link plugin and decides for itself about the window.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !identity::carries_link(&args) {
+            // The login entry firing while MarKey already runs stays quiet too.
+            if !identity::carries_link(&args) && !started_at_login(args.iter().cloned()) {
                 show_settings(app);
             }
         }))
@@ -1813,8 +1845,7 @@ fn main() {
             // is left with an icon they did not notice. A link decides for
             // itself.
             let args: Vec<String> = std::env::args().collect();
-            let by_hand =
-                !started_at_login(args.iter().cloned()) && !identity::carries_link(&args);
+            let by_hand = !started_at_login(args.iter().cloned()) && !identity::carries_link(&args);
             if first_run || by_hand || !rekey_hook::platform::has_permission() {
                 show_settings(&handle);
             }
@@ -1898,7 +1929,9 @@ mod tests {
     #[test]
     fn only_a_start_by_the_system_stays_in_the_tray() {
         let args = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
-        assert!(started_at_login(args(&["markey", "--at-login"]).into_iter()));
+        assert!(started_at_login(
+            args(&["markey", "--at-login"]).into_iter()
+        ));
         assert!(!started_at_login(args(&["markey"]).into_iter()));
     }
 
@@ -1912,7 +1945,10 @@ mod tests {
     #[test]
     fn the_autostart_command_is_the_quoted_path_and_the_mark() {
         let command = run_command(r"C:\Users\Ivan Petrov\MarKey\markey.exe");
-        assert_eq!(command, r#""C:\Users\Ivan Petrov\MarKey\markey.exe" --at-login"#);
+        assert_eq!(
+            command,
+            r#""C:\Users\Ivan Petrov\MarKey\markey.exe" --at-login"#
+        );
         assert!(!login_entry_lost(true, Some(&command)));
     }
 
