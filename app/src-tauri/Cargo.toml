@@ -70,6 +70,10 @@ windows = { version = "0.62", features = [
     "Win32_Security_Cryptography",
     "Win32_System_Registry",
 ] }
+# WebView2's own settings (browser keys, its context menu), which Tauri 2.11 has
+# no switch for; the same crates, at the same versions, as Tauri itself uses.
+webview2-com = "=0.38.2"
+windows-core = "0.61"
 
 [features]
 native-input-smoke = []

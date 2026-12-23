@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "settings",
+        "create": false,
         "title": "MarKey",
         "width": 760,
         "height": 560,
@@ -23,7 +24,10 @@
         "transparent": true,
         "center": true,
         "minWidth": 680,
-        "minHeight": 480
+        "minHeight": 480,
+        "zoomHotkeysEnabled": false,
+        "generalAutofillEnabled": false,
+        "allowLinkPreview": false
       }
     ],
     "security": {

@@ -1287,6 +1287,84 @@ fn apply_window_material(window: &tauri::WebviewWindow) -> bool {
     false
 }
 
+/// The window shows MarKey's own page and nothing else; a link never takes it
+/// anywhere.
+fn is_own_page(url: &tauri::Url) -> bool {
+    let host = url.host_str();
+    match url.scheme() {
+        // macOS: the custom protocol.
+        "tauri" => host == Some("localhost"),
+        // Windows serves the custom protocol as http(s)://tauri.localhost.
+        "http" | "https" => host == Some("tauri.localhost"),
+        _ => false,
+    }
+}
+
+/// The settings window, from its description in tauri.conf.json (`create` is
+/// off there), with what only code can say: a program, not a browser tab. The
+/// page's guard.js is the other half; docs/browser-leftovers.md has the table.
+///
+/// The configuration turns off zoom by keys, wheel and pinch, autofill and
+/// link previews. The `devtools` cargo feature is not enabled, so a release
+/// build has no web inspector. Here: nothing opens a second window, nothing
+/// navigates away, and on Windows WebView2's own keys and menus are off.
+fn build_settings_window(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "settings")
+        .cloned()
+        .ok_or(tauri::Error::WindowNotFound)?;
+    let window = tauri::WebviewWindowBuilder::from_config(app, &config)?
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_navigation(is_own_page)
+        .build()?;
+    no_browser_leftovers(&window);
+    Ok(window)
+}
+
+/// WebView2 settings Tauri 2.11 has no switch for: the browser's accelerator
+/// keys (F5, Ctrl+R, Ctrl+P, Ctrl+F, F12…), its context menu, its error page
+/// and its offer to save a password.
+#[cfg(windows)]
+fn no_browser_leftovers(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Settings3, ICoreWebView2Settings4,
+    };
+    use windows_core::Interface;
+
+    let asked = window.with_webview(|webview| {
+        let apply = || -> windows_core::Result<()> {
+            // SAFETY: COM calls on the controller Tauri owns, on the thread it
+            // lives on (`with_webview` runs there).
+            unsafe {
+                let settings = webview.controller().CoreWebView2()?.Settings()?;
+                settings.SetAreDefaultContextMenusEnabled(false)?;
+                settings.SetIsBuiltInErrorPageEnabled(false)?;
+                settings.SetIsStatusBarEnabled(false)?;
+                if let Ok(settings) = settings.cast::<ICoreWebView2Settings3>() {
+                    settings.SetAreBrowserAcceleratorKeysEnabled(false)?;
+                }
+                if let Ok(settings) = settings.cast::<ICoreWebView2Settings4>() {
+                    settings.SetIsPasswordAutosaveEnabled(false)?;
+                }
+            }
+            Ok(())
+        };
+        if let Err(error) = apply() {
+            log::warn!("cannot turn off WebView2's browser features: {error}");
+        }
+    });
+    if let Err(error) = asked {
+        log::warn!("cannot reach WebView2's settings: {error}");
+    }
+}
+
+#[cfg(not(windows))]
+fn no_browser_leftovers(_window: &tauri::WebviewWindow) {}
+
 /// Has the settings page drawn itself, and is somebody waiting for it?
 static PAGE_DRAWN: AtomicBool = AtomicBool::new(false);
 static PAGE_WANTED: AtomicBool = AtomicBool::new(false);
@@ -1750,9 +1828,12 @@ fn main() {
                 }
             };
 
-            let vibrancy = match handle.get_webview_window("settings") {
-                Some(window) => apply_window_material(&window),
-                None => false,
+            let vibrancy = match build_settings_window(&handle) {
+                Ok(window) => apply_window_material(&window),
+                Err(e) => {
+                    log::error!("cannot build the settings window: {e}");
+                    false
+                }
             };
 
             build_tray(&handle, engine.clone())?;
@@ -1961,6 +2042,46 @@ mod tests {
         assert_eq!(
             conf["bundle"]["windows"]["nsis"]["languages"],
             serde_json::json!(["Russian", "English"])
+        );
+    }
+
+    #[test]
+    fn the_window_only_shows_its_own_page() {
+        let url = |s: &str| tauri::Url::parse(s).unwrap();
+        assert!(is_own_page(&url("tauri://localhost/index.html")));
+        assert!(is_own_page(&url("http://tauri.localhost/index.html")));
+        assert!(is_own_page(&url("https://tauri.localhost/")));
+        for other in [
+            "https://github.com/Marmos1337/MarKey",
+            "http://localhost:4173/index.html",
+            "https://tauri.localhost.example.com/",
+            "file:///etc/hosts",
+            "about:blank",
+            "markey://open",
+        ] {
+            assert!(!is_own_page(&url(other)), "{other}");
+        }
+    }
+
+    #[test]
+    fn nothing_of_the_browser_is_switched_on() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let window = &conf["app"]["windows"][0];
+        // Built in code (build_settings_window), where the handlers are added.
+        assert_eq!(window["create"], false);
+        assert_eq!(window["zoomHotkeysEnabled"], false);
+        assert_eq!(window["generalAutofillEnabled"], false);
+        assert_eq!(window["allowLinkPreview"], false);
+        assert_ne!(window["devtools"], true);
+        // A release build has a web inspector only with tauri's `devtools` feature.
+        let manifest: String = include_str!("../Cargo.toml")
+            .lines()
+            .filter(|line| line.starts_with("tauri = "))
+            .collect();
+        assert!(
+            !manifest.is_empty() && !manifest.contains("devtools"),
+            "{manifest}"
         );
     }
 

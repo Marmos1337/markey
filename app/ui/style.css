@@ -2107,3 +2107,98 @@ button.account-row[aria-expanded="true"] {
 .account-sign-out:hover {
   background: var(--control-hover);
 }
+
+/* -- nothing of the browser (guard.js) ---------------------------------------- */
+
+/* No rubber band on anything that scrolls, and nothing is picked up and dragged. */
+html,
+body,
+.sidebar,
+.page,
+.app-list,
+.abbr-list,
+.update-notes,
+.account-menu-body,
+.sheet {
+  overscroll-behavior: none;
+}
+
+img,
+a,
+svg {
+  -webkit-user-drag: none;
+}
+
+body.ds-desktop {
+  -webkit-touch-callout: none;
+}
+
+/* The window's own menu for a text field or a piece of copyable text. */
+.ctx-menu {
+  position: fixed;
+  z-index: var(--ds-z-toast);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: var(--ds-space-1);
+  background: var(--sheet-bg);
+  border: 1px solid var(--group-border);
+  border-radius: var(--radius-group);
+  box-shadow: var(--sheet-shadow);
+  opacity: 0;
+  transform: scale(0.97);
+  transform-origin: left top;
+  transition:
+    opacity var(--mar-t-1) var(--mar-ease-out),
+    transform var(--mar-t-1) var(--mar-ease-out);
+}
+
+.ctx-menu[data-from="right-top"] { transform-origin: right top; }
+.ctx-menu[data-from="left-bottom"] { transform-origin: left bottom; }
+.ctx-menu[data-from="right-bottom"] { transform-origin: right bottom; }
+
+.ctx-menu.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.ctx-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-6);
+  height: 32px;
+  padding: 0 var(--ds-space-3);
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color var(--mar-t-1) var(--mar-ease-out);
+}
+
+.ctx-item:hover:not(:disabled),
+.ctx-item:focus-visible {
+  background: var(--control-hover);
+}
+
+.ctx-item:disabled {
+  color: var(--text-tertiary);
+}
+
+.ctx-keys {
+  color: var(--text-secondary);
+  font-size: var(--size-detail);
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-item:disabled .ctx-keys {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-menu {
+    transform: none;
+  }
+}
