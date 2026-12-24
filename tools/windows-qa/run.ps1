@@ -105,7 +105,8 @@ function Get-LaunchSwitch {
     $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr](Get-MainWindow).Hwnd)
     $scope = [Windows.Automation.TreeScope]::Descendants
     $page = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Дополнительно')
-    $root.FindFirst($scope, $page).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-Until { $script:tab = $root.FindFirst($scope, $page); $null -ne $script:tab } 10 200)
+    $script:tab.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $id = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, 'launch')
     [void](Wait-Until { $script:found = $root.FindFirst($scope, $id); $null -ne $script:found } 5 100)
     return $script:found.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
@@ -241,6 +242,8 @@ Step 'First launch: the window paints' {
 }
 
 Step 'The keyboard hook corrects real typing' {
+    # MarKey presents its window a second time 3 s after a start by hand.
+    Start-Sleep -Seconds 4
     $main = Get-MainWindow
     if ($main) { [QaNative]::Close($main.Hwnd) }
     Check 'Closing the window hides it and MarKey keeps running' ((Wait-Until { -not (Get-MainWindow) } 10) -and (Get-MarKey).Count -eq 1)
