@@ -7,6 +7,7 @@
 mod account;
 mod assist;
 mod cloud;
+mod first_show;
 mod identity;
 mod logging;
 mod mar_report;
@@ -21,6 +22,7 @@ mod testing;
 mod tray_badge;
 mod updater;
 
+use first_show::{Ask, FirstShow};
 use rekey_core::config::Config;
 use rekey_core::engine::Engine;
 use rekey_core::model::{ExtendedWords, Models};
@@ -1365,9 +1367,7 @@ fn no_browser_leftovers(window: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn no_browser_leftovers(_window: &tauri::WebviewWindow) {}
 
-/// Has the settings page drawn itself, and is somebody waiting for it?
-static PAGE_DRAWN: AtomicBool = AtomicBool::new(false);
-static PAGE_WANTED: AtomicBool = AtomicBool::new(false);
+static FIRST_SHOW: FirstShow = FirstShow::new();
 
 /// How long a window waits for its page before it is shown anyway.
 const PAGE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
@@ -1375,33 +1375,27 @@ const PAGE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
 /// Open the settings window, or, while its page is still loading, as soon as
 /// the page is there: an empty window looks broken.
 fn show_settings(app: &AppHandle) {
-    if PAGE_DRAWN.load(Ordering::SeqCst) {
-        return present_settings(app);
-    }
-    if PAGE_WANTED.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    // The page may have drawn itself between the two reads, without seeing the wish.
-    if PAGE_DRAWN.load(Ordering::SeqCst) {
-        return present_settings(app);
-    }
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(PAGE_PATIENCE);
-        if !PAGE_DRAWN.swap(true, Ordering::SeqCst) {
-            log::warn!("the settings page is slow; showing the window without it");
+    match FIRST_SHOW.ask() {
+        Ask::Show => present_settings(app),
+        Ask::Waiting => {}
+        Ask::Wait => {
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(PAGE_PATIENCE);
+                if FIRST_SHOW.patience_over() {
+                    log::warn!("the settings page is slow; showing the window without it");
+                    let window = handle.clone();
+                    let _ = handle.run_on_main_thread(move || present_settings(&window));
+                }
+            });
         }
-        // Shown either way: presenting twice is harmless, never is not.
-        let window = handle.clone();
-        let _ = handle.run_on_main_thread(move || present_settings(&window));
-    });
+    }
 }
 
 /// The page has drawn its first screen.
 #[tauri::command]
 fn page_drawn(app: AppHandle) {
-    let first = !PAGE_DRAWN.swap(true, Ordering::SeqCst);
-    if first && PAGE_WANTED.load(Ordering::SeqCst) {
+    if FIRST_SHOW.page_drawn() {
         let window = app.clone();
         let _ = app.run_on_main_thread(move || present_settings(&window));
     }
