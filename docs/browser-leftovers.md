@@ -37,7 +37,10 @@ Tests:
   Chromium (needs a served `app/ui` and Playwright; not part of CI).
 - `cargo test -p rekey-app the_window_only nothing_of_the_browser`.
 
-## To check on a real Windows PC (release build)
+## To check on a real Windows PC (release build): NOT VERIFIED
+
+**Status: NOT VERIFIED / не проверено.** Nothing below was run on Windows;
+every item is open until someone goes through it on a real PC.
 
 The Windows-only Rust block (`no_browser_leftovers`, `cfg(windows)`) and the
 two new Windows dependencies (`webview2-com`, `windows-core`) were not compiled

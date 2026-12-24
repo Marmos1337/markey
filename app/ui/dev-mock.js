@@ -143,6 +143,26 @@ if (!window.__TAURI__ && isLocalDevServer()) {
     size: 9437184,
   };
   if (globalThis.location?.search?.includes("update")) state.update = UPDATE;
+  // The states a healthy Mac never shows, opened from the URL:
+  //   ?perm=0     no access to the keyboard yet (granted by «Запросить доступ»)
+  //   ?models=0   the language models are missing
+  //   ?status=paused|starting|secure_input|unstable
+  //   ?notice=1   a one-off message from the keyboard side
+  //   ?fail=save  every save fails
+  {
+    const flags = new URLSearchParams(globalThis.location?.search ?? "");
+    if (flags.get("perm") === "0") {
+      state.has_permission = false;
+      state.hook_running = false;
+      state.status = "permission";
+    }
+    if (flags.get("models") === "0") state.models_loaded = [];
+    if (flags.get("status")) {
+      state.status = flags.get("status");
+      if (state.status === "paused") state.config.enabled = false;
+    }
+    if (flags.has("notice")) state.notice = "Выделение слишком большое: MarKey переводит до 2 000 знаков за раз.";
+  }
   const later = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
   // The account, chosen from the URL so every state can be opened directly:
@@ -241,7 +261,12 @@ if (!window.__TAURI__ && isLocalDevServer()) {
   };
 
   const handlers = {
-    get_state: () => structuredClone(state),
+    get_state: () => {
+      const snapshot = structuredClone(state);
+      // Handed over once, as the real core does.
+      state.notice = null;
+      return snapshot;
+    },
     list_apps: () => structuredClone(APPS),
     describe_app: () => null,
     app_icon: () => null,
@@ -261,12 +286,18 @@ if (!window.__TAURI__ && isLocalDevServer()) {
         throw "В режиме разработки ничего не устанавливается.";
       }),
     set_config: ({ config, launchAtLogin, apiKey }) => {
+      if (query.get("fail") === "save") throw "диск недоступен";
       state.config = structuredClone(config);
-      state.status = config.enabled ? "ready" : "paused";
+      if (state.has_permission) state.status = config.enabled ? "ready" : "paused";
       if (launchAtLogin !== undefined) state.launch_at_login = launchAtLogin;
       if (apiKey) state.has_api_key = true;
     },
-    request_permission: () => true,
+    request_permission: () => {
+      state.has_permission = true;
+      state.hook_running = true;
+      state.status = state.config.enabled ? "ready" : "paused";
+      return true;
+    },
     open_accessibility_settings: () => {},
     open_log: () => {},
     remove_exception: () => {},

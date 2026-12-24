@@ -1496,10 +1496,7 @@ fn refresh_tray(app: &AppHandle) {
         (None, true) => items.menu.remove(&items.update),
         _ => Ok(()),
     };
-    let tooltip = match &waiting {
-        Some(version) => format!("MarKey: вышла версия {version}"),
-        None => "MarKey".to_string(),
-    };
+    let tooltip = tray_tooltip(config.enabled, waiting.as_deref());
     if let Some(tray) = app.tray_by_id("markey") {
         if let Ok(mut shown) = items.tooltip.lock() {
             if *shown != tooltip {
@@ -1507,6 +1504,16 @@ fn refresh_tray(app: &AppHandle) {
                 *shown = tooltip;
             }
         }
+    }
+}
+
+/// What the icon says under the pointer: a waiting update first, then a pause;
+/// the bare name means it is working.
+fn tray_tooltip(enabled: bool, waiting: Option<&str>) -> String {
+    match (waiting, enabled) {
+        (Some(version), _) => format!("MarKey: вышла версия {version}"),
+        (None, false) => "MarKey: на паузе".to_string(),
+        (None, true) => "MarKey".to_string(),
     }
 }
 
@@ -2042,6 +2049,16 @@ mod tests {
         assert_eq!(
             conf["bundle"]["windows"]["nsis"]["languages"],
             serde_json::json!(["Russian", "English"])
+        );
+    }
+
+    #[test]
+    fn the_tray_tooltip_names_the_state() {
+        assert_eq!(tray_tooltip(true, None), "MarKey");
+        assert_eq!(tray_tooltip(false, None), "MarKey: на паузе");
+        assert_eq!(
+            tray_tooltip(false, Some("0.3.4")),
+            "MarKey: вышла версия 0.3.4"
         );
     }
 

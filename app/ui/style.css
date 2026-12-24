@@ -1,90 +1,146 @@
 /* MarKey settings window.
  *
- * Modelled on macOS System Settings: a sidebar with coloured icon tiles, an
- * opaque content pane, settings in grouped rounded rows, keycaps for keys.
+ * The Mar family's house style, «Облако»: cool paper under white cards,
+ * hairline borders, an ink capsule for the main action and the selected item,
+ * capsule controls, cards 20 and sheets 26. MarKey's own parts stay: the
+ * section tiles keep their colours (as tints now), keys are keycaps.
  *
- * Colours, radii, type and spacing come from mar-ui (vendor/mar-ui, palette
- * "system", tone "graphite", shape "compact"; see <html> in index.html). The
- * variables below are the bridge: the window's own names, read from --ds-*,
- * so a component never writes a raw colour. Windows' Fluent look is a few
- * overrides of the same names.
+ * Spacing, type sizes and the accent come from mar-ui (vendor/mar-ui, palette
+ * violet, shape "compact"; see <html> in index.html). The variables below are
+ * the window's own names: a component never writes a raw colour. Light and
+ * dark are two sets of the same names; Windows differs only in its font.
  *
  * How things move comes from mar-motion.css, a copy of the file every Mar
  * program shares (--mar-* and .mar-*). What only this window needs on top of
  * it is below, with the mk- prefix.
  */
 
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/Inter-100_900.woff2") format("woff2-variations"), url("fonts/Inter-100_900.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
-  --sidebar-width: 214px;
+  --sidebar-width: 216px;
   --titlebar-height: 52px;
-  --nav-item-h: 32px;
+  --nav-item-h: 36px;
   --nav-gap: 2px;
-  --account-h: 40px;
-  --account-set-h: 48px;
+  --account-h: 44px;
+  --account-set-h: 52px;
   --account-menu-w: 360px;
-  --sidebar-meta-h: calc(var(--size-detail) * 1.38);
+  --sidebar-meta-h: 24px;
   --page-width: 620px;
   --page-inset: max(var(--gutter), calc((100% - var(--page-width)) / 2));
   /* The kit's scrollbar width: a page gives it back from its right padding. */
   --scrollbar-w: 0.625rem;
-  --radius-group: var(--ds-radius-md);
-  --radius-control: var(--ds-radius-xs);
-  --row-min-height: 40px;
-  --row-pad-x: var(--ds-space-3);
-  --row-pad-y: var(--ds-space-2);
+
+  /* Shapes of the house style: small parts 10–14, cards 20, panels and sheets
+     26, every control a capsule. */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-card: 20px;
+  --r-panel: 26px;
+  --r-pill: 999px;
+  --radius-group: var(--r-card);
+  --control-h: 32px;
+  --control-h-sm: 28px;
+  --field-h: 36px;
+  --row-min-height: 52px;
+  --row-pad-x: var(--ds-space-4);
+  --row-pad-y: var(--ds-space-3);
   --gutter: var(--ds-space-6);
 
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-head: "Inter", var(--font-ui);
   --font-mono: var(--ds-font-mono), monospace;
   --size-body: var(--ds-text-label);
   --size-detail: var(--ds-text-meta);
-  --size-header: var(--ds-text-meta);
-  --size-title: var(--ds-text-section);
+  --size-lead: 0.9375rem;
+  --size-title: 1.25rem;
 
-  --accent: var(--ds-accent);
-  --accent-soft: var(--ds-accent-soft);
-  --accent-text: var(--ds-on-accent);
-  --accent-ink: var(--ds-accent-text);
-  --sidebar-bg: var(--ds-surface-3);
-  --content-bg: var(--ds-bg);
-  --group-bg: var(--ds-surface-1);
-  --group-border: var(--ds-border);
-  --separator: var(--ds-border);
-  --text: var(--ds-text);
-  --text-secondary: var(--ds-text-muted);
-  --text-tertiary: var(--ds-text-disabled);
-  --control-bg: var(--ds-surface-1);
-  --control-border: var(--ds-border-strong);
-  --control-hover: color-mix(in srgb, var(--ds-text) 6%, transparent);
-  --control-bg-hover: color-mix(in srgb, var(--control-bg) 94%, var(--ds-text));
-  --nav-hover: color-mix(in srgb, var(--ds-text) 6%, transparent);
-  --nav-active: color-mix(in srgb, var(--ds-text) 10%, transparent);
-  --track-off: var(--ds-border-strong);
-  --field-bg: var(--ds-surface-1);
-  --preview-bg: var(--ds-accent-soft);
-  --ok: var(--ds-success);
-  --warn: var(--ds-warning);
-  --danger: var(--ds-danger);
-  --warn-bg: var(--ds-warning-soft);
-  --warn-border: color-mix(in srgb, var(--ds-warning) 40%, transparent);
-  --error-bg: var(--ds-danger-soft);
-  --error-border: color-mix(in srgb, var(--ds-danger) 40%, transparent);
-  --keycap-bg: linear-gradient(var(--ds-surface-1), var(--ds-surface-2));
-  --keycap-border: var(--ds-border-strong);
-  --keycap-shadow: 0 1px 0 color-mix(in srgb, var(--ds-text) 18%, transparent);
-  --shadow-control: 0 0.5px 1px #0000001f;
-  --sheet-bg: var(--ds-surface-1);
-  --sheet-shadow: var(--ds-shadow-float);
+  /* «Облако», light: cool paper under white surfaces, hairline borders, ink
+     for the main action and the selected item. Colour is kept for meaning
+     (state, the section tiles) and for the focus ring. */
+  --paper: #f5f6fa;
+  --surface: #ffffff;
+  --fill-1: #f1f2f6;
+  --fill-2: #eceef4;
+  --fill-3: #e3e5ec;
+  --line: #e0e2ea;
+  --line-strong: #cfd2dc;
+  --ink: #090909;
+  --ink-hover: #2a2a2e;
+  --on-ink: #ffffff;
+  --text: #090909;
+  --text-secondary: #5f6270;
+  --text-tertiary: #9093a1;
+  --ok: #168362;
+  --ok-soft: #e3f3ec;
+  --warn: #9a6113;
+  --warn-soft: #f7eedd;
+  --danger: #c13c57;
+  --danger-text: #a52d46;
+  --danger-soft: #f9e6ea;
+  --accent-soft: color-mix(in srgb, var(--ds-accent) 12%, var(--surface));
+  --accent-ink: var(--ds-accent-pressed);
+  --focus: var(--ds-accent);
+  --scrim: rgb(15 20 28 / 0.32);
+  --shadow-card: 0 1px 2px rgb(15 20 28 / 0.05);
+  --shadow-pop: 0 6px 24px rgb(15 20 28 / 0.12), 0 1px 2px rgb(15 20 28 / 0.06);
+  --shadow-sheet: 0 16px 48px rgb(15 20 28 / 0.2);
+  --shadow-thumb: 0 1px 2px rgb(15 20 28 / 0.28);
+  --keycap-edge: #cfd2dc;
+
+  --sidebar-bg: var(--paper);
+  --content-bg: var(--paper);
+  --group-bg: var(--surface);
+  --group-border: var(--line);
+  --separator: var(--line);
+  --control-bg: var(--fill-2);
+  --control-bg-hover: var(--fill-3);
+  --control-border: var(--line-strong);
+  --control-hover: var(--fill-2);
+  --nav-hover: var(--fill-2);
+  --track-off: #c9ccd6;
+  --field-bg: var(--surface);
+  --preview-bg: var(--fill-1);
+  --sheet-bg: var(--surface);
 }
 
 :root[data-theme="dark"] {
-  --sidebar-bg: var(--ds-surface-1);
-  --control-bg: var(--ds-surface-3);
-  --field-bg: var(--ds-bg);
-  --keycap-bg: linear-gradient(var(--ds-surface-hover), var(--ds-surface-3));
-  --keycap-shadow: 0 1px 0 #00000099;
-  --shadow-control: none;
-  --sheet-bg: var(--ds-surface-2);
+  --paper: #0b0b0f;
+  --surface: #141419;
+  --fill-1: #1a1a21;
+  --fill-2: #212129;
+  --fill-3: #2b2b35;
+  --line: #25252e;
+  --line-strong: #363642;
+  --ink: #ffffff;
+  --ink-hover: #e3e3ea;
+  --on-ink: #090909;
+  --text: #f4f4f6;
+  --text-secondary: #a4a5b1;
+  --text-tertiary: #6f707d;
+  --ok: #7ee0b5;
+  --ok-soft: #14291f;
+  --warn: #ffc65c;
+  --warn-soft: #2c2412;
+  --danger: #ff7a8c;
+  --danger-text: #ffa3b0;
+  --danger-soft: #311a1f;
+  --accent-ink: var(--ds-accent-text);
+  --focus: var(--ds-focus);
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-card: none;
+  --shadow-pop: 0 12px 36px rgb(0 0 0 / 0.56), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-sheet: 0 24px 64px rgb(0 0 0 / 0.7);
+  --shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.5);
+  --keycap-edge: #0b0b0f;
+  --track-off: #3a3a46;
+  --field-bg: var(--paper);
+  --sheet-bg: #18181e;
 }
 
 /* With the system's sidebar material behind the window, the sidebar lets it
@@ -97,9 +153,7 @@
 [data-platform="windows"] {
   --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --size-body: var(--ds-text-body);
-  --radius-group: var(--ds-radius-sm);
-  --radius-control: var(--ds-radius-xs);
-  --titlebar-height: 40px;
+  --titlebar-height: 44px;
 }
 
 /* Chromium ignores ::-webkit-scrollbar wherever scrollbar-color is set, and
@@ -122,6 +176,17 @@
 html,
 body {
   height: 100%;
+}
+
+/* The canvas behind the page is the page's own colour in both themes: nothing
+   white can flash before the first paint or at the edge of a scroll. */
+html:has(> body.ds-desktop) {
+  background: var(--paper);
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+[data-vibrancy="on"]:has(> body.ds-desktop) {
+  background: transparent;
 }
 
 body.ds-desktop {
@@ -149,6 +214,29 @@ output,
   user-select: text;
 }
 
+input,
+textarea {
+  cursor: text;
+}
+
+/* One ring for everything the keyboard can reach. */
+.ds-desktop :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ds-desktop ::selection {
+  background: color-mix(in srgb, var(--focus) 28%, transparent);
+}
+
+.ds-desktop ::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+}
+
+.ds-desktop ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-tertiary);
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -156,6 +244,11 @@ button {
 
 .ds-kbd {
   vertical-align: 1px;
+  height: 22px;
+  border-color: var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* -- motion this window adds to mar-motion.css ------------------------------ */
@@ -219,7 +312,7 @@ button {
   width: 14px;
   height: 14px;
   flex: none;
-  border-radius: var(--ds-radius-full);
+  border-radius: 50%;
   border: 2px solid currentColor;
   border-right-color: transparent;
   animation: mk-spin 800ms linear infinite;
@@ -284,6 +377,13 @@ button {
     transition: none;
   }
 
+  .hero-icon svg,
+  .hero .hero-icon svg {
+    transition: opacity var(--mar-t-1) linear;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+
   .mk-pop {
     transform: none;
   }
@@ -303,7 +403,7 @@ button {
 
 .app {
   display: grid;
-  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   height: 100vh;
 }
 
@@ -312,7 +412,7 @@ button {
   border-right: 1px solid var(--separator);
   display: flex;
   flex-direction: column;
-  padding: 0 var(--ds-space-2) var(--ds-space-3);
+  padding: 0 var(--ds-space-3) var(--ds-space-3);
   overflow-y: auto;
 }
 
@@ -322,47 +422,51 @@ button {
 }
 
 [data-platform="windows"] .sidebar-top {
-  height: var(--ds-space-3);
+  height: var(--ds-space-4);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-2);
-  padding: 0 var(--ds-space-2) var(--ds-space-4);
+  gap: var(--ds-space-3);
+  padding: 0 var(--ds-space-2) var(--ds-space-5);
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: block;
   flex: none;
-  -webkit-user-drag: none;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
 .brand-name {
-  font-weight: var(--ds-weight-semibold);
-  font-size: var(--ds-text-body);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: var(--size-lead);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 .brand-status {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-1);
+  gap: 6px;
   font-size: var(--size-detail);
+  line-height: 1.33;
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .brand-status i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--text-tertiary);
   flex: none;
@@ -394,16 +498,16 @@ button {
 .nav[data-active="5"] { --nav-index: 5; }
 .nav[data-active="6"] { --nav-index: 6; }
 
-/* The selected row's background is one element that travels; the rows have
-   one height, so where it goes is plain arithmetic. */
+/* The selected row is one ink capsule that travels; the rows have one height,
+   so where it goes is plain arithmetic. */
 .nav-highlight {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: var(--nav-item-h);
-  border-radius: var(--ds-radius-sm);
-  background: var(--nav-active);
+  border-radius: var(--r-pill);
+  background: var(--ink);
   transform: translateY(calc(var(--nav-index) * (var(--nav-item-h) + var(--nav-gap))));
   transition: transform var(--mar-t-3) var(--mar-ease-out);
 }
@@ -426,19 +530,59 @@ button {
   height: var(--nav-item-h);
   border: 0;
   background: transparent;
-  border-radius: var(--ds-radius-sm);
-  padding: var(--ds-space-1) var(--ds-space-2);
+  border-radius: var(--r-pill);
+  padding: 0 var(--ds-space-3) 0 var(--ds-space-2);
   text-align: left;
   font-size: var(--size-body);
+  font-weight: var(--ds-weight-medium);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* The words change colour as the capsule arrives under them. */
+.nav.is-live .nav-item {
+  transition:
+    background-color var(--mar-hover-out) var(--mar-ease-out),
+    color var(--mar-t-2) var(--mar-ease-out),
+    transform var(--mar-press) var(--mar-ease-out);
 }
 
 .nav-item:hover:not(.active) {
   background: var(--nav-hover);
 }
 
+.nav-item.active {
+  color: var(--on-ink);
+}
+
+/* The section tiles keep their colours as a tint and a coloured glyph; on the
+   ink capsule the glyph is the capsule's own white. */
 .nav-item .ds-tile {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tile) 14%, transparent);
+  color: color-mix(in srgb, var(--tile) 82%, #000000);
+  box-shadow: none;
+  transition:
+    background-color var(--mar-t-2) var(--mar-ease-out),
+    color var(--mar-t-2) var(--mar-ease-out);
+}
+
+:root[data-theme="dark"] .nav-item .ds-tile {
+  background: color-mix(in srgb, var(--tile) 20%, transparent);
+  color: color-mix(in srgb, var(--tile) 76%, #ffffff);
+}
+
+.nav-item .ds-tile > .ds-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+:root .nav-item.active .ds-tile {
+  background: transparent;
+  color: inherit;
 }
 
 .sidebar-foot {
@@ -463,11 +607,11 @@ button {
   position: absolute;
   left: var(--ds-space-2);
   right: var(--ds-space-2);
-  bottom: 0;
+  bottom: var(--ds-space-1);
   margin: 0;
   font-size: var(--size-detail);
-  line-height: 1.38;
-  color: var(--ds-danger-text);
+  line-height: 1.33;
+  color: var(--danger-text);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -492,33 +636,32 @@ button {
   appearance: none;
   display: flex;
   align-items: center;
-  /* A 30 px circle on the tiles' centre line, its label on theirs. */
-  gap: var(--ds-space-1);
+  gap: var(--ds-space-2);
   width: 100%;
   height: var(--account-h);
-  border: 0;
-  background: transparent;
-  border-radius: var(--ds-radius-sm);
-  padding: 0 var(--ds-space-1);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--r-pill);
+  padding: 0 var(--ds-space-3) 0 6px;
   text-align: left;
   font-size: var(--size-body);
-}
-
-.account-row-quiet {
+  font-weight: var(--ds-weight-medium);
   color: var(--text);
 }
 
 button.account-row:hover {
-  background: var(--nav-hover);
+  background: var(--fill-1);
 }
 
 button.account-row[aria-expanded="true"] {
-  background: var(--nav-active);
+  background: var(--fill-2);
 }
 
 /* Drawn inside: the sidebar clips what spills out of it. */
 .account-row:focus-visible,
-.account-sign-out:focus-visible {
+.account-sign-out:focus-visible,
+.nav-item:focus-visible,
+.update-chip:focus-visible {
   outline-offset: -2px;
 }
 
@@ -529,8 +672,8 @@ button.account-row[aria-expanded="true"] {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: var(--ds-radius-full);
-  background: var(--control-hover);
+  border-radius: 50%;
+  background: var(--fill-2);
   color: var(--text-secondary);
 }
 
@@ -547,15 +690,15 @@ button.account-row[aria-expanded="true"] {
 }
 
 .account-avatar {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--on-ink);
   font-size: var(--ds-text-micro);
   font-weight: var(--ds-weight-semibold);
 }
 
 .account-badge-large {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   font-size: var(--size-body);
 }
 
@@ -568,7 +711,9 @@ button.account-row[aria-expanded="true"] {
 }
 
 .tool-btn.account-cancel {
-  width: 24px;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
   color: var(--text-secondary);
   flex: none;
 }
@@ -579,9 +724,10 @@ button.account-row[aria-expanded="true"] {
   justify-content: space-between;
   gap: var(--ds-space-2);
   height: var(--sidebar-meta-h);
-  padding: 0 var(--ds-space-2);
+  margin-top: var(--ds-space-1);
+  padding: 0 0 0 var(--ds-space-2);
   font-size: var(--size-detail);
-  line-height: 1.38;
+  line-height: 1.33;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -592,21 +738,33 @@ button.account-row[aria-expanded="true"] {
   text-overflow: ellipsis;
 }
 
-.update-dot {
+/* «There is a new version»: a small capsule that opens the update's sheet. */
+.update-chip {
+  appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-1);
+  gap: 6px;
   flex: none;
+  height: var(--sidebar-meta-h);
+  padding: 0 var(--ds-space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
   color: var(--accent-ink);
-  font-weight: var(--ds-weight-medium);
+  font-size: var(--ds-text-micro);
+  font-weight: var(--ds-weight-semibold);
 }
 
-.update-dot::before {
+.update-chip::before {
   content: "";
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: currentColor;
+}
+
+.update-chip:hover {
+  background: color-mix(in srgb, var(--ds-accent) 20%, var(--surface));
 }
 
 .content {
@@ -636,8 +794,11 @@ button.account-row[aria-expanded="true"] {
 
 .content-header h1 {
   margin: 0;
+  font-family: var(--font-head);
   font-size: var(--size-title);
-  font-weight: var(--ds-weight-semibold);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .pages {
@@ -651,7 +812,7 @@ button.account-row[aria-expanded="true"] {
 .page {
   overflow-y: scroll;
   /* The bottom is deep enough for the last row to scroll clear of a message. */
-  padding: var(--ds-space-1) calc(var(--page-inset) - var(--scrollbar-w)) calc(var(--ds-space-8) * 2 + var(--ds-space-2)) var(--page-inset);
+  padding: var(--ds-space-2) calc(var(--page-inset) - var(--scrollbar-w)) calc(var(--ds-space-8) * 2 + var(--ds-space-2)) var(--page-inset);
 }
 
 /* -- toasts ---------------------------------------------------------------- */
@@ -673,7 +834,7 @@ button.account-row[aria-expanded="true"] {
 
 /* With the account menu open a message stands beside it, not behind it. */
 :root:has(.account-menu.is-open) .toasts {
-  left: max(var(--page-inset), calc(var(--ds-space-2) + var(--account-menu-w) + var(--ds-space-3) - var(--sidebar-width)));
+  left: max(var(--page-inset), calc(var(--ds-space-3) + var(--account-menu-w) + var(--ds-space-3) - var(--sidebar-width)));
 }
 
 .toast {
@@ -681,29 +842,35 @@ button.account-row[aria-expanded="true"] {
   align-items: center;
   gap: var(--ds-space-2);
   max-width: min(440px, 100%);
-  padding: var(--ds-space-2) var(--ds-space-1) var(--ds-space-2) var(--ds-space-3);
+  min-height: 44px;
+  padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-3);
   background: var(--sheet-bg);
   border: 1px solid var(--group-border);
-  border-radius: var(--radius-group);
-  box-shadow: var(--sheet-shadow);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
 }
 
 .toast-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   flex: none;
 }
 
 .toast-icon .ds-icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .toast-error .toast-icon {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .toast-warn .toast-icon {
+  background: var(--warn-soft);
   color: var(--warn);
 }
 
@@ -713,7 +880,6 @@ button.account-row[aria-expanded="true"] {
 }
 
 .tool-btn.toast-close {
-  width: 24px;
   flex: none;
   color: var(--text-secondary);
   pointer-events: auto;
@@ -722,38 +888,44 @@ button.account-row[aria-expanded="true"] {
 .page-intro {
   margin: 0 0 var(--ds-space-4);
   color: var(--text-secondary);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* -- groups and rows ------------------------------------------------------- */
 
 .group-header {
   margin: var(--ds-space-6) var(--ds-space-1) var(--ds-space-2);
-  font-size: var(--size-header);
+  font-size: var(--size-body);
+  line-height: 1.38;
   font-weight: var(--ds-weight-semibold);
-  color: var(--text-secondary);
+  color: var(--text);
 }
 
 .group-header-first {
-  margin-top: var(--ds-space-2);
+  margin-top: 0;
 }
 
 .group {
   background: var(--group-bg);
   border: 1px solid var(--group-border);
   border-radius: var(--radius-group);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
 .group-footnote {
   margin: var(--ds-space-2) var(--ds-space-1) 0;
   font-size: var(--size-detail);
+  line-height: 1.5;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-4);
   min-height: var(--row-min-height);
   padding: var(--row-pad-y) var(--row-pad-x);
 }
@@ -778,6 +950,7 @@ button.account-row[aria-expanded="true"] {
 
 .row-title {
   flex: 1;
+  font-weight: var(--ds-weight-medium);
 }
 
 .row-text .row-title {
@@ -786,7 +959,9 @@ button.account-row[aria-expanded="true"] {
 
 .row-detail {
   font-size: var(--size-detail);
+  line-height: 1.45;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .row-value {
@@ -794,82 +969,124 @@ button.account-row[aria-expanded="true"] {
   text-align: right;
 }
 
-/* A line reserved under a form for its error, so showing one never moves
+/* A line always kept under a form for its error, so showing one never moves
    the rows below. */
 .row-error {
   margin: 0;
-  min-height: 0;
-  padding: 0 var(--row-pad-x);
+  min-height: calc(var(--size-detail) * 1.45 + var(--ds-space-2));
+  padding: 0 var(--row-pad-x) var(--ds-space-2);
   font-size: var(--size-detail);
-  color: var(--ds-danger-text);
-  line-height: 0;
+  line-height: 1.45;
+  color: var(--danger-text);
   opacity: 0;
   transition: opacity var(--mar-t-1) var(--mar-ease-out);
 }
 
 .row-error:not(:empty) {
-  line-height: 1.38;
-  padding-bottom: var(--ds-space-2);
   opacity: 1;
 }
 
-/* -- hero ------------------------------------------------------------------ */
+/* A form whose line says what it expects until there is something to correct. */
+.row-error[data-hint] {
+  padding-bottom: var(--ds-space-3);
+  min-height: calc(var(--size-detail) * 1.45 + var(--ds-space-3));
+  opacity: 1;
+}
+
+.row-error[data-hint]:empty::before {
+  content: attr(data-hint);
+  color: var(--text-secondary);
+}
+
+/* -- the first screen: state and numbers in one panel ------------------------- */
+
+/* The page's two faces: asking for access, and the page itself. Only one is
+   laid out; the scroller around them never changes size. */
+.page-face {
+  animation: mar-fade-in var(--mar-t-2) var(--mar-ease-out) both;
+}
 
 .hero {
+  border-radius: var(--r-panel);
+  background: var(--group-bg);
+  border: 1px solid var(--group-border);
+  box-shadow: var(--shadow-card);
+}
+
+.hero-main {
   display: flex;
   align-items: center;
   gap: var(--ds-space-4);
-  padding: var(--ds-space-4);
-  border-radius: var(--ds-radius-lg);
-  background: var(--group-bg);
-  border: 1px solid var(--group-border);
+  padding: var(--ds-space-5);
 }
 
+/* One round plate; its colour and its glyph follow the state. */
 .hero-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--ds-radius-md);
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #ffffff;
-  background: linear-gradient(160deg, #34c759, #1fa846);
   flex: none;
-  position: relative;
-  isolation: isolate;
-}
-
-/* The other two colours wait on top of the green and fade in, because a
-   gradient itself cannot be animated. */
-.hero-icon::before,
-.hero-icon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  opacity: 0;
-  transition: opacity var(--mar-t-2) var(--mar-ease-out);
-}
-
-.hero-icon::before {
-  background: linear-gradient(160deg, #a1a1a6, #7c7c80);
-}
-
-.hero-icon::after {
-  background: linear-gradient(160deg, #ffb340, #ff9500);
+  background: var(--ok-soft);
+  color: var(--ok);
+  transition:
+    background-color var(--mar-t-2) var(--mar-ease-out),
+    color var(--mar-t-2) var(--mar-ease-out);
 }
 
 .hero-icon svg {
-  width: 26px;
-  height: 26px;
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.5);
+  /* Each stroke is one unit long (pathLength="1"), so a glyph can be drawn. */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    opacity var(--mar-t-1) var(--mar-ease-out),
+    transform var(--mar-t-2) var(--mar-ease-out),
+    stroke-dashoffset 0ms linear var(--mar-t-2);
 }
 
-.hero[data-state="paused"] .hero-icon::before,
-.hero[data-state="permission"] .hero-icon::after,
-.hero[data-state="secure_input"] .hero-icon::after,
-.hero[data-state="unstable"] .hero-icon::after,
-.hero[data-state="starting"] .hero-icon::after {
+/* Hover: the plate leans in once and stays, nothing moves while idle. */
+.hero-icon {
+  transform: translateZ(0);
+}
+
+.hero-main:hover .hero-icon svg {
+  transform: scale(1.12);
+}
+
+.hero[data-state="paused"] .hero-icon {
+  background: var(--fill-2);
+  color: var(--text-secondary);
+}
+
+.hero:is([data-state="permission"], [data-state="secure_input"], [data-state="unstable"], [data-state="starting"]) .hero-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.hero[data-state="ready"] .hero-glyph-ready,
+.hero[data-state="paused"] .hero-glyph-paused,
+.hero[data-state="secure_input"] .hero-glyph-locked,
+.hero:is([data-state="permission"], [data-state="unstable"], [data-state="starting"]) .hero-glyph-alert {
   opacity: 1;
+  transform: none;
+  stroke-dashoffset: 0;
+  /* The glyph that leaves fades first; the one that comes is drawn stroke by stroke. */
+  transition:
+    opacity var(--mar-t-1) var(--mar-ease-out) 80ms,
+    transform 160ms var(--mar-ease-out),
+    stroke-dashoffset 240ms var(--mar-ease-out) 80ms;
 }
 
 .hero-text {
@@ -881,60 +1098,211 @@ button.account-row[aria-expanded="true"] {
 }
 
 .hero-title {
-  font-size: var(--ds-text-body);
+  font-size: 1.0625rem;
+  line-height: 1.3;
   font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
 }
 
+/* Two lines are always kept: the longest state does not push the numbers. */
 .hero-detail {
+  min-height: calc(var(--size-detail) * 1.45 * 2);
   color: var(--text-secondary);
   font-size: var(--size-detail);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--ds-space-2);
-  margin-top: var(--ds-space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--separator);
 }
 
 .stat {
-  background: var(--group-bg);
-  border: 1px solid var(--group-border);
-  border-radius: var(--radius-group);
-  padding: var(--ds-space-3);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: var(--ds-space-4) var(--ds-space-5);
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--separator);
 }
 
 .stat-value {
-  font-size: var(--ds-text-title);
-  line-height: 1.1;
+  font-size: 1.375rem;
+  line-height: 1.2;
   font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
+  min-height: calc(var(--size-detail) * 1.33 * 2);
   font-size: var(--size-detail);
+  line-height: 1.33;
   color: var(--text-secondary);
 }
 
 .how .row {
   align-items: flex-start;
+  gap: var(--ds-space-3);
 }
 
 .how-step {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--fill-2);
+  color: var(--text);
   font-weight: var(--ds-weight-semibold);
   font-size: var(--size-detail);
+  font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
   flex: none;
-  margin-top: 1px;
+  margin-top: -2px;
+}
+
+/* -- asking for access --------------------------------------------------------- */
+
+/* The card is never taller than the window: its head and its buttons stay
+   where they are and only the steps scroll. */
+.setup-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100vh - var(--titlebar-height) - var(--ds-space-2) - var(--setup-below));
+  border-radius: var(--r-panel);
+  background: var(--group-bg);
+  border: 1px solid var(--group-border);
+  box-shadow: var(--shadow-card);
+  padding: var(--ds-space-5);
+}
+
+.setup {
+  /* The line under the card, and the gap to the window's edge. */
+  --setup-below: calc(var(--size-detail) * 1.45 + var(--ds-space-2) + var(--ds-space-3));
+}
+
+.setup .group-footnote {
+  margin-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setup-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-4);
+}
+
+.setup-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.setup-icon .ds-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.setup-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.setup-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.setup-lead {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--size-detail);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.setup-steps {
+  list-style: none;
+  /* The room above is inside the scroller: the first number sits a little
+     higher than its line and would lose its top edge. */
+  margin: var(--ds-space-3) calc(var(--ds-space-2) * -1) 0 0;
+  padding: calc(var(--ds-space-4) - var(--ds-space-3)) var(--ds-space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+.setup-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+}
+
+.setup-path {
+  display: inline;
+  color: var(--text);
+  font-weight: var(--ds-weight-medium);
+}
+
+.setup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-4);
+  padding-top: var(--ds-space-4);
+  border-top: 1px solid var(--separator);
+}
+
+/* The state, beside the title: a still chip. The page checks by itself and
+   changes when access is there. */
+.setup-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 24px;
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--ds-text-micro);
+  font-weight: var(--ds-weight-semibold);
+  white-space: nowrap;
+}
+
+.setup-wait i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /* -- banners --------------------------------------------------------------- */
@@ -942,75 +1310,79 @@ button.account-row[aria-expanded="true"] {
 .banner {
   display: flex;
   gap: var(--ds-space-3);
-  border-radius: var(--radius-group);
-  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--r-card);
+  padding: var(--ds-space-4);
   margin: 0 0 var(--ds-space-4);
-  border: 1px solid;
+  border: 1px solid var(--group-border);
+  background: var(--group-bg);
+}
+
+.banner strong {
+  font-weight: var(--ds-weight-semibold);
 }
 
 .banner p {
-  margin: var(--ds-space-1) 0 0;
+  margin: 2px 0 0;
   color: var(--text-secondary);
   font-size: var(--size-detail);
-}
-
-.banner-warn {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
-}
-
-.banner-error {
-  background: var(--error-bg);
-  border-color: var(--error-border);
+  line-height: 1.45;
 }
 
 .banner-standalone {
-  margin: var(--ds-space-5);
+  margin: var(--ds-space-6);
 }
 
 .banner-icon {
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--warn-soft);
   color: var(--warn);
   display: grid;
   place-items: center;
   flex: none;
 }
 
+.banner-icon .ds-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .banner-error .banner-icon {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .banner-body {
   flex: 1;
-}
-
-.banner-actions {
-  display: flex;
-  gap: var(--ds-space-2);
-  margin-top: var(--ds-space-3);
+  min-width: 0;
+  align-self: center;
 }
 
 /* -- controls -------------------------------------------------------------- */
 
+/* Every button is a capsule. The quiet one is a grey fill, the main action of
+   a view is ink. */
 .btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--ds-space-1);
-  border: 1px solid var(--control-border);
+  gap: 6px;
+  flex: none;
+  height: var(--control-h);
+  border: 0;
   background: var(--control-bg);
-  border-radius: var(--radius-control);
-  padding: var(--ds-space-1) var(--ds-space-3);
-  min-height: 24px;
-  box-shadow: var(--shadow-control);
+  border-radius: var(--r-pill);
+  padding: 0 var(--ds-space-4);
+  font-weight: var(--ds-weight-medium);
+  color: var(--text);
   white-space: nowrap;
 }
 
 .btn .ds-icon {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   margin-left: -2px;
 }
 
@@ -1028,19 +1400,16 @@ button.account-row[aria-expanded="true"] {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: transparent;
-  color: var(--accent-text);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
+  background: var(--ink-hover);
 }
 
 .btn-plain {
-  border-color: transparent;
   background: transparent;
-  box-shadow: none;
   color: var(--text-secondary);
 }
 
@@ -1049,7 +1418,8 @@ button.account-row[aria-expanded="true"] {
 }
 
 .btn-small {
-  padding: 2px var(--ds-space-3);
+  height: var(--control-h-sm);
+  padding: 0 var(--ds-space-3);
   font-size: var(--size-detail);
 }
 
@@ -1068,36 +1438,53 @@ button.account-row[aria-expanded="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--ds-space-1);
+  gap: 6px;
 }
 
 .btn .mk-spinner {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
 
 .field {
   appearance: none;
   width: 100%;
+  height: var(--field-h);
   font: inherit;
   color: var(--text);
   background: var(--field-bg);
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  padding: 6px var(--ds-space-2);
+  border-radius: var(--r-sm);
+  padding: 0 var(--ds-space-3);
   outline: none;
   transition:
     border-color var(--mar-t-1) var(--mar-ease-out),
     box-shadow var(--mar-t-1) var(--mar-ease-out);
 }
 
-.field:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+.field::placeholder {
+  color: var(--text-tertiary);
+}
+
+.field:hover {
+  border-color: var(--text-tertiary);
+}
+
+/* A field's ring is its border: the keyboard and the pointer get the same one. */
+.ds-desktop .field:focus,
+.ds-desktop .select:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent);
 }
 
 .field[aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+.field[type="search"]::-webkit-search-cancel-button,
+.field[type="search"]::-webkit-search-decoration {
+  appearance: none;
 }
 
 .mono {
@@ -1108,99 +1495,124 @@ button.account-row[aria-expanded="true"] {
    control was the platform's light-grey box in the middle of a dark page. */
 .select {
   appearance: none;
+  height: var(--control-h);
   font: inherit;
+  font-weight: var(--ds-weight-medium);
   color: var(--text);
   min-width: 170px;
-  padding: 5px calc(var(--ds-space-2) + 18px) 5px var(--ds-space-2);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  background-color: var(--field-bg);
+  padding: 0 calc(var(--ds-space-3) + 18px) 0 var(--ds-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background-color: var(--control-bg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 6px center;
+  background-position: right 8px center;
   background-size: 16px;
   outline: none;
   text-overflow: ellipsis;
   transition:
+    background-color var(--mar-hover-out) var(--mar-ease-out),
     border-color var(--mar-t-1) var(--mar-ease-out),
     box-shadow var(--mar-t-1) var(--mar-ease-out);
 }
 
-.select:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+.select:hover:not(:disabled) {
+  background-color: var(--control-bg-hover);
+  transition-duration: var(--mar-hover-in), var(--mar-t-1), var(--mar-t-1);
 }
 
 .select:disabled {
   color: var(--text-secondary);
 }
 
+/* What the phrase turned into: the result reads as the larger of the two lines. */
 .preview {
-  display: block;
+  display: flex;
+  align-items: center;
   padding: var(--ds-space-2) var(--ds-space-3);
-  border-radius: var(--radius-control);
+  border-radius: var(--r-sm);
   background: var(--preview-bg);
-  min-height: 34px;
-  font-size: var(--ds-text-body);
+  min-height: 40px;
+  font-size: var(--size-lead);
+  font-weight: var(--ds-weight-medium);
+  cursor: text;
   transition: color var(--mar-t-1) var(--mar-ease-out);
 }
 
 .preview.unchanged {
   color: var(--text-secondary);
+  font-weight: var(--ds-weight-regular);
 }
 
 .badge {
+  flex: none;
   font-size: var(--ds-text-micro);
+  line-height: 1.45;
+  font-weight: var(--ds-weight-medium);
   padding: 2px var(--ds-space-2);
-  border-radius: var(--ds-radius-full);
-  background: var(--control-hover);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .badge-on {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
-/* Segmented control. */
+/* Segmented control: a capsule track, the chosen part an ink capsule. */
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--control-hover);
-  border: 1px solid var(--group-border);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
   flex: none;
 }
 
 .segmented button {
+  height: 26px;
   border: 0;
   background: transparent;
-  padding: 3px var(--ds-space-3);
-  border-radius: var(--ds-radius-xs);
+  padding: 0 var(--ds-space-3);
+  border-radius: var(--r-pill);
   font-size: var(--size-detail);
+  font-weight: var(--ds-weight-medium);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--mar-t-1) var(--mar-ease-out),
+    color var(--mar-t-1) var(--mar-ease-out),
+    transform var(--mar-press) var(--mar-ease-out);
 }
 
 .segmented button:hover:not([aria-checked="true"]):not(:disabled) {
-  background: var(--control-hover);
+  background: var(--fill-3);
+  color: var(--text);
 }
 
 .segmented button[aria-checked="true"] {
-  background: var(--control-bg);
-  box-shadow: var(--ds-shadow-thumb);
-  font-weight: var(--ds-weight-semibold);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 .segmented button:disabled {
   color: var(--text-tertiary);
 }
 
+.segmented.disabled button[aria-checked="true"] {
+  background: var(--fill-3);
+  color: var(--text-secondary);
+}
+
 .segmented-small button {
-  padding: 1px var(--ds-space-2);
+  height: 22px;
+  padding: 0 var(--ds-space-2);
   font-size: var(--ds-text-micro);
 }
 
-/* Switch: WebKit's native one where available, a matching fallback elsewhere. */
+/* Switch: the window's own on both systems. On is ink. */
 .switch {
   position: relative;
   display: inline-flex;
@@ -1210,26 +1622,28 @@ button.account-row[aria-expanded="true"] {
 .switch input {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   margin: 0;
   cursor: default;
 }
 
 .switch-track {
-  width: 32px;
-  height: 18px;
-  border-radius: var(--ds-radius-full);
+  width: 38px;
+  height: 22px;
+  border-radius: var(--r-pill);
   background: var(--track-off);
   position: relative;
 }
 
-/* The accent is a layer that fades in over the grey track. */
+/* The ink is a layer that fades in over the grey track. */
 .switch-track::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--ds-accent-ui);
+  background: var(--ink);
   opacity: 0;
   transition: opacity var(--mar-t-1) var(--mar-ease-out);
 }
@@ -1238,12 +1652,47 @@ button.account-row[aria-expanded="true"] {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 2px #0000004d;
-  transition: transform var(--mar-t-1) var(--mar-ease-out);
+  box-shadow: var(--shadow-thumb);
+  transition:
+    transform var(--mar-t-2) var(--mar-ease-out),
+    background-color var(--mar-t-1) var(--mar-ease-out);
+}
+
+.switch input:checked + .switch-track::before {
+  opacity: 1;
+}
+
+.switch input:checked + .switch-track .switch-thumb {
+  transform: translateX(16px);
+  background: var(--on-ink);
+}
+
+.switch input:disabled + .switch-track {
+  opacity: 0.45;
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The one switch that turns MarKey itself on and off is larger. */
+.switch-large .switch-track {
+  width: 48px;
+  height: 28px;
+}
+
+.switch-large .switch-thumb {
+  width: 24px;
+  height: 24px;
+}
+
+.switch-large input:checked + .switch-track .switch-thumb {
+  transform: translateX(20px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1252,111 +1701,113 @@ button.account-row[aria-expanded="true"] {
   }
 }
 
-.switch input:checked + .switch-track::before {
-  opacity: 1;
-}
-
-.switch input:checked + .switch-track .switch-thumb {
-  transform: translateX(14px);
-}
-
-.switch input:focus-visible + .switch-track {
-  outline: 2px solid var(--ds-focus);
-  outline-offset: 2px;
-}
-
-[data-native-switch="on"] .switch input {
-  position: static;
-  opacity: 1;
-  accent-color: var(--accent);
-}
-
-[data-native-switch="on"] .switch-track {
-  display: none;
-}
-
 /* -- keycaps (shortcut picker) --------------------------------------------- */
 
 .keycaps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 64px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 68px;
   gap: var(--ds-space-2);
 }
 
 /* Nine keys on the Mac (with Fn): three even rows instead of 4 + 4 + 1. */
 .keycaps[data-count="9"] {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* A key: a flat top on a thicker lower edge. The chosen one is ink. */
 .keycap {
   position: relative;
   appearance: none;
-  border: 1px solid var(--keycap-border);
-  border-bottom-width: 2px;
-  background: var(--keycap-bg);
-  box-shadow: var(--keycap-shadow);
-  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--line-strong);
+  border-bottom: 3px solid var(--keycap-edge);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--r-md);
   padding: var(--ds-space-2) var(--ds-space-1);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  height: 100%;
   justify-content: center;
+  gap: var(--ds-space-1);
+  height: 100%;
+  min-width: 0;
+}
+
+:root[data-theme="dark"] .keycap:not([aria-checked="true"]) {
+  background: var(--fill-2);
+}
+
+.keycap:hover:not(:disabled):not([aria-checked="true"]) {
+  background: var(--fill-1);
+}
+
+:root[data-theme="dark"] .keycap:hover:not(:disabled):not([aria-checked="true"]) {
+  background: var(--fill-3);
+}
+
+.keycap:disabled {
+  opacity: 0.4;
 }
 
 .keycap-symbol {
-  font-size: var(--ds-text-section);
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 1.0625rem;
   line-height: 1;
 }
 
-.keycap-label {
-  font-size: var(--ds-text-micro);
-  color: var(--text-secondary);
-  white-space: nowrap;
+.keycap-symbol.is-word {
+  font-size: var(--size-lead);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
 }
 
-/* «лучший выбор»: a small corner badge, so the selected key keeps the same
-   symbol and label positions as every other key. */
+.keycap-symbol .ds-icon {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.75;
+  display: block;
+}
+
+.keycap-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ds-text-micro);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: color var(--mar-t-1) var(--mar-ease-out);
+}
+
+/* «лучший»: on the key's top edge, not inside it, so the chosen key keeps the
+   same symbol and label positions as every other key, and a word symbol
+   («Ctrl») never runs under it. */
 .keycap-tag {
   position: absolute;
-  /* On the tile's top edge, not inside it: in the four-column Windows grid a
-     word symbol («Ctrl») ran under a badge in the corner. Opaque, since it
-     now lies over the tile's border. */
-  top: -6px;
-  right: 8px;
-  padding: 1px 6px;
-  border-radius: var(--ds-radius-full);
-  background:
-    linear-gradient(var(--accent-soft), var(--accent-soft)),
-    var(--group-bg);
+  top: -7px;
+  right: 10px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--group-bg);
   color: var(--accent-ink);
-  font-size: var(--ds-text-micro);
+  font-size: 0.625rem;
   line-height: 14px;
   font-weight: var(--ds-weight-semibold);
 }
 
 .keycap[aria-checked="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent), var(--keycap-shadow);
+  background: var(--ink);
+  border-color: var(--ink);
+  border-bottom-color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  color: var(--on-ink);
 }
 
 .keycap[aria-checked="true"] .keycap-label {
-  color: var(--accent-ink);
-  font-weight: var(--ds-weight-semibold);
-}
-
-.keycap-symbol {
-  height: 19px;
-  display: grid;
-  place-items: center;
-}
-
-.keycap-symbol.is-word {
-  font-size: var(--ds-text-body);
-  font-weight: var(--ds-weight-semibold);
-  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--on-ink) 72%, transparent);
 }
 
 .nowrap {
@@ -1376,13 +1827,13 @@ button.account-row[aria-expanded="true"] {
 /* Extra hotkeys: the action, its key and the tap kind on one line, the
    explanation under them at full width. */
 .hotkey-row {
-  gap: 2px;
+  gap: var(--ds-space-1);
 }
 
 .hotkey-line {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-2);
 }
 
 .hotkey-line .row-title {
@@ -1392,18 +1843,11 @@ button.account-row[aria-expanded="true"] {
 
 .hotkey-row .select {
   min-width: 0;
-  width: 132px;
+  width: 136px;
 }
 
 .hotkey-row .row-detail {
-  max-width: 300px;
-}
-
-.keycap-symbol .ds-icon {
-  width: 19px;
-  height: 19px;
-  stroke-width: 1.75;
-  display: block;
+  max-width: 320px;
 }
 
 /* -- app list -------------------------------------------------------------- */
@@ -1411,46 +1855,61 @@ button.account-row[aria-expanded="true"] {
 .app-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--ds-space-1);
 }
 
 .app-list-group .app-list {
-  min-height: 220px;
+  min-height: 228px;
   max-height: 380px;
   overflow-y: auto;
 }
 
+/* A row is a rounded cell of its own: the chosen one is an ink capsule. */
 .app-item {
   display: flex;
   align-items: center;
   gap: var(--ds-space-3);
-  padding: 6px var(--row-pad-x);
-  min-height: 44px;
-  border-bottom: 1px solid var(--separator);
+  padding: 6px var(--ds-space-3) 6px var(--ds-space-2);
+  min-height: 48px;
+  border-radius: var(--r-md);
+  transition: background-color var(--mar-hover-out) var(--mar-ease-out);
+}
+
+.app-item + .app-item {
+  margin-top: 2px;
+}
+
+.app-item:hover:not(.selected) {
+  background: var(--fill-1);
+  transition-duration: var(--mar-hover-in);
+}
+
+.app-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .app-item.selected {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 .app-item.selected .app-id {
   color: inherit;
-  opacity: 0.8;
+  opacity: 0.7;
 }
 
 .app-icon {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
-  border-radius: var(--ds-radius-xs);
+  border-radius: var(--r-sm);
   object-fit: contain;
 }
 
 .app-icon-fallback {
   display: grid;
   place-items: center;
-  background: var(--control-hover);
+  background: var(--fill-2);
   color: var(--text-secondary);
   font-weight: var(--ds-weight-semibold);
   font-size: var(--size-body);
@@ -1464,6 +1923,7 @@ button.account-row[aria-expanded="true"] {
 }
 
 .app-name {
+  font-weight: var(--ds-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1486,20 +1946,22 @@ button.account-row[aria-expanded="true"] {
 .list-toolbar {
   display: flex;
   align-items: center;
-  padding: var(--ds-space-1) 6px;
-  gap: 2px;
+  padding: var(--ds-space-2);
+  gap: var(--ds-space-1);
   border-top: 1px solid var(--separator);
   background: var(--group-bg);
 }
 
 .tool-btn {
   width: 28px;
-  height: 24px;
+  height: 28px;
   border: 0;
-  border-radius: var(--ds-radius-xs);
+  border-radius: 50%;
   background: transparent;
+  color: var(--text);
   display: grid;
   place-items: center;
+  flex: none;
 }
 
 .tool-btn .ds-icon {
@@ -1529,13 +1991,13 @@ button.account-row[aria-expanded="true"] {
 
 .sheet {
   border: 1px solid var(--group-border);
-  border-radius: var(--ds-radius-lg);
+  border-radius: var(--r-panel);
   padding: 0;
-  width: min(520px, 92vw);
+  width: min(520px, calc(100vw - var(--ds-space-8)));
   max-height: calc(100vh - var(--ds-space-8));
   background: var(--sheet-bg);
   color: var(--text);
-  box-shadow: var(--sheet-shadow);
+  box-shadow: var(--shadow-sheet);
 }
 
 .sheet::backdrop {
@@ -1550,85 +2012,166 @@ button.account-row[aria-expanded="true"] {
   position: fixed;
   inset: 0;
   z-index: var(--ds-z-sheet);
-  background: var(--ds-overlay);
+  background: var(--scrim);
   pointer-events: none;
 }
 
 .sheet-inner {
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-3);
-  padding: var(--ds-space-5);
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-6);
 }
 
 .sheet h2 {
   margin: 0;
-  font-size: var(--ds-text-body);
+  font-size: 1.0625rem;
+  line-height: 1.3;
   font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
 }
 
 .sheet-text {
   margin: 0;
   color: var(--text-secondary);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
+/* What is and is not sent: a short list, each line with its own tick. */
 .sheet-list {
+  list-style: none;
   margin: 0;
-  padding-left: var(--ds-space-5);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--r-md);
+  background: var(--fill-1);
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-1);
+  gap: var(--ds-space-2);
+  font-size: var(--size-detail);
+  line-height: 1.45;
 }
 
+.sheet-list li {
+  position: relative;
+  padding-left: var(--ds-space-5);
+}
+
+.sheet-list li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0.3em;
+  width: 9px;
+  height: 5px;
+  border-left: 1.75px solid var(--ok);
+  border-bottom: 1.75px solid var(--ok);
+  transform: rotate(-45deg);
+}
+
+/* As tall as the window allows, never taller than seven rows. */
 .picker-list {
-  height: 330px;
+  height: min(330px, calc(100vh - 290px));
+  min-height: 108px;
   overflow-y: auto;
   border: 1px solid var(--group-border);
-  border-radius: var(--radius-group);
+  border-radius: var(--r-md);
   background: var(--group-bg);
 }
 
 .picker-list .app-item {
   cursor: default;
-  transition: background-color var(--mar-hover-out) var(--mar-ease-out);
 }
 
-.picker-list .app-item:hover {
-  background: var(--control-hover);
+/* A list that goes on below its edge fades out there instead of cutting a
+   line in half; the padding lets the last line scroll clear of the fade. */
+.update-notes,
+.picker-list {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
 
+.picker-list {
+  padding-bottom: var(--ds-space-5);
+}
+
+/* A round tick: empty until the app is on the list. */
 .picker-check {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--control-border);
+  border: 1.5px solid var(--line-strong);
   flex: none;
   display: grid;
   place-items: center;
   color: transparent;
   font-size: var(--ds-text-micro);
+  line-height: 1;
   font-weight: var(--ds-weight-bold);
+  transition:
+    background-color var(--mar-t-1) var(--mar-ease-out),
+    border-color var(--mar-t-1) var(--mar-ease-out),
+    color var(--mar-t-1) var(--mar-ease-out);
 }
 
 .app-item[aria-checked="true"] .picker-check {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
 }
 
 .running-dot {
+  flex: none;
   font-size: var(--ds-text-micro);
   color: var(--ok);
   white-space: nowrap;
 }
 
 .manual-id summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h-sm);
+  margin-left: calc(var(--ds-space-2) * -1);
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--r-pill);
   font-size: var(--size-detail);
   color: var(--text-secondary);
+  list-style: none;
+}
+
+.manual-id summary::-webkit-details-marker {
+  display: none;
+}
+
+.manual-id summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--mar-t-1) var(--mar-ease-out);
+}
+
+.manual-id[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.manual-id summary:hover {
+  background: var(--control-hover);
 }
 
 .manual-id .row {
+  min-height: 0;
+  gap: var(--ds-space-2);
   padding: var(--ds-space-2) 0 0;
+}
+
+.manual-id .row-detail {
+  display: block;
+  margin-top: var(--ds-space-1);
+  color: var(--danger-text);
 }
 
 .sheet-actions {
@@ -1640,13 +2183,17 @@ button.account-row[aria-expanded="true"] {
 /* Update dialog: fixed notes box, so long notes scroll inside and the
    buttons never move; the error line is reserved. */
 .update-sheet {
-  width: min(560px, 92vw);
+  width: min(560px, calc(100vw - var(--ds-space-8)));
 }
 
 /* The dialog itself takes focus on open, so no button wears a ring until
    the keyboard is used. */
 .update-sheet .sheet-inner:focus {
   outline: none;
+}
+
+.update-sheet .sheet-inner {
+  gap: var(--ds-space-3);
 }
 
 .update-head {
@@ -1656,20 +2203,23 @@ button.account-row[aria-expanded="true"] {
 }
 
 .update-logo {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   flex: none;
-  -webkit-user-drag: none;
 }
 
 .update-head-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .sheet .update-head h2 {
+  font-family: var(--font-head);
   font-size: var(--size-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .update-sub {
@@ -1688,20 +2238,23 @@ button.account-row[aria-expanded="true"] {
   font-weight: var(--ds-weight-semibold);
 }
 
+/* As tall as the window allows: at the smallest window the buttons still fit. */
 .update-notes {
-  height: 168px;
+  height: min(168px, calc(100vh - 372px));
+  min-height: 72px;
   overflow-y: auto;
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--group-border);
-  border-radius: var(--radius-group);
-  background: var(--group-bg);
+  padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-5);
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  line-height: 1.5;
+  cursor: text;
   -webkit-user-select: text;
   user-select: text;
 }
 
 .update-notes ul {
   margin: 0;
-  padding-left: var(--ds-space-5);
+  padding-left: var(--ds-space-4);
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-1);
@@ -1721,6 +2274,7 @@ button.account-row[aria-expanded="true"] {
   gap: var(--ds-space-2);
   align-items: flex-start;
   font-size: var(--size-detail);
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
@@ -1733,12 +2287,24 @@ button.account-row[aria-expanded="true"] {
 
 .update-sheet .row-error {
   padding: 0;
+  min-height: calc(var(--size-detail) * 1.45);
 }
 
 .update-actions {
   display: flex;
   align-items: center;
   gap: var(--ds-space-2);
+}
+
+/* Four actions on one line at the smallest window. */
+.update-actions .btn {
+  padding: 0 var(--ds-space-3);
+}
+
+@media (max-width: 800px) {
+  .update-actions {
+    gap: var(--ds-space-1);
+  }
 }
 
 .update-actions .btn-plain {
@@ -1761,17 +2327,45 @@ button.account-row[aria-expanded="true"] {
   display: flex;
   align-items: center;
   gap: var(--ds-space-3);
-  padding: var(--row-pad-y) var(--row-pad-x);
-  min-height: var(--row-min-height);
+  padding: var(--ds-space-2) var(--row-pad-x);
+  min-height: 44px;
+  transition: background-color var(--mar-hover-out) var(--mar-ease-out);
 }
 
+.layouts label:hover {
+  background: var(--fill-1);
+  transition-duration: var(--mar-hover-in);
+}
+
+/* The window's own tick box: empty with a hairline, ink when chosen. */
 .layouts input {
-  accent-color: var(--accent);
+  appearance: none;
+  width: 20px;
+  height: 20px;
   margin: 0;
+  flex: none;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface) center / 14px no-repeat;
+  cursor: default;
+  transition:
+    background-color var(--mar-t-1) var(--mar-ease-out),
+    border-color var(--mar-t-1) var(--mar-ease-out);
+}
+
+.layouts input:checked {
+  border-color: var(--ink);
+  background-color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] .layouts input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23090909' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 .layouts .name {
   flex: 1;
+  font-weight: var(--ds-weight-medium);
 }
 
 .layouts .native {
@@ -1784,25 +2378,27 @@ button.account-row[aria-expanded="true"] {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ds-space-2);
 }
 
 .chips li {
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-1);
-  padding: 3px var(--ds-space-1) 3px var(--ds-space-3);
-  border-radius: var(--ds-radius-full);
-  background: var(--control-hover);
+  gap: 2px;
+  height: var(--control-h-sm);
+  padding: 0 var(--ds-space-1) 0 var(--ds-space-3);
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
   border: 1px solid var(--group-border);
   font-size: var(--size-detail);
+  font-weight: var(--ds-weight-medium);
 }
 
 .chips button {
   border: 0;
   background: transparent;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   color: var(--text-secondary);
   display: grid;
@@ -1816,10 +2412,16 @@ button.account-row[aria-expanded="true"] {
 }
 
 .chips button:hover {
-  background: var(--control-hover);
+  background: var(--fill-3);
+  color: var(--text);
 }
 
 /* -- abbreviations ----------------------------------------------------------- */
+
+.abbr-add {
+  gap: var(--ds-space-2);
+  padding-bottom: var(--ds-space-2);
+}
 
 .abbr-add .abbr-short {
   width: 112px;
@@ -1849,9 +2451,9 @@ button.account-row[aria-expanded="true"] {
 .abbr-list li {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
-  min-height: var(--row-min-height);
-  padding: var(--row-pad-y) var(--row-pad-x);
+  gap: var(--ds-space-2);
+  min-height: 44px;
+  padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-2) var(--row-pad-x);
   border-top: 1px solid var(--separator);
 }
 
@@ -1885,11 +2487,11 @@ button.account-row[aria-expanded="true"] {
 }
 
 .empty-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--ds-radius-md);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--text-secondary);
   display: grid;
   place-items: center;
   margin-bottom: var(--ds-space-2);
@@ -1901,15 +2503,12 @@ button.account-row[aria-expanded="true"] {
 
 .empty-text {
   font-size: var(--size-detail);
+  line-height: 1.45;
   color: var(--text-secondary);
   max-width: 340px;
 }
 
 /* -- menu bar preview ---------------------------------------------------------- */
-
-.menubar-preview {
-  margin-top: var(--ds-space-2);
-}
 
 /* A strip of menu bar the badge sits in, at its real height, next to the
    size switch it previews. */
@@ -1920,8 +2519,8 @@ button.account-row[aria-expanded="true"] {
   justify-content: center;
   height: 24px;
   padding: 0 var(--ds-space-3);
-  border-radius: var(--ds-radius-xs);
-  background: color-mix(in srgb, var(--ds-text) 7%, transparent);
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
   color: var(--text);
 }
 
@@ -1936,29 +2535,20 @@ button.account-row[aria-expanded="true"] {
 /* Rises from the corner. The head and «Выйти» stay put; what is between them
    scrolls when the window is short. */
 .account-menu {
-  --menu-bottom: calc(var(--ds-space-3) + var(--sidebar-meta-h) + var(--ds-space-1) + var(--account-h) + var(--ds-space-1));
+  --menu-bottom: calc(var(--ds-space-3) + var(--sidebar-meta-h) + var(--ds-space-1) * 2 + var(--account-h) + var(--ds-space-2));
   position: fixed;
-  left: var(--ds-space-2);
+  left: var(--ds-space-3);
   bottom: var(--menu-bottom);
   z-index: var(--ds-z-sheet);
-  width: min(var(--account-menu-w), calc(100vw - var(--ds-space-4)));
-  max-height: calc(100vh - var(--menu-bottom) - var(--titlebar-height));
+  width: min(var(--account-menu-w), calc(100vw - var(--ds-space-6)));
+  max-height: calc(100vh - var(--menu-bottom) - var(--ds-space-3));
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--sheet-bg);
   border: 1px solid var(--group-border);
-  border-radius: var(--ds-radius-md);
-  box-shadow: var(--sheet-shadow);
-}
-
-/* A window this short brings the menu up to the logo: it clears it or covers
-   it whole, and never leaves a sliver. Windows draws the logo higher and is
-   clear at any allowed height. */
-@media (max-height: 510px) {
-  :root:not([data-platform="windows"]) .account-menu {
-    height: calc(100vh - var(--menu-bottom) - var(--titlebar-height));
-  }
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
 }
 
 .account-menu:focus {
@@ -1969,7 +2559,7 @@ button.account-row[aria-expanded="true"] {
   display: flex;
   align-items: center;
   gap: var(--ds-space-3);
-  padding: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-4);
   flex: none;
   border-bottom: 1px solid var(--separator);
 }
@@ -1982,6 +2572,7 @@ button.account-row[aria-expanded="true"] {
 }
 
 .account-menu-name {
+  font-size: var(--size-lead);
   font-weight: var(--ds-weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1997,7 +2588,7 @@ button.account-row[aria-expanded="true"] {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 var(--ds-space-3) var(--ds-space-3);
+  padding: 0 var(--ds-space-4) var(--ds-space-4);
 }
 
 .account-sync-head {
@@ -2005,7 +2596,7 @@ button.account-row[aria-expanded="true"] {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--ds-space-3);
-  margin: var(--ds-space-3) var(--ds-space-1) var(--ds-space-2);
+  margin: var(--ds-space-4) var(--ds-space-1) var(--ds-space-2);
 }
 
 .account-sync-head .group-header {
@@ -2019,11 +2610,16 @@ button.account-row[aria-expanded="true"] {
   margin: 0;
   padding: 0;
   min-height: calc(var(--account-set-h) * 3 + 2px);
+  border-radius: var(--r-md);
+  box-shadow: none;
 }
 
 .account-set {
   height: var(--account-set-h);
+  min-height: 0;
   padding-block: var(--ds-space-1);
+  padding-inline: var(--ds-space-3);
+  gap: var(--ds-space-3);
 }
 
 .account-set-title,
@@ -2060,7 +2656,6 @@ button.account-row[aria-expanded="true"] {
 
 .account-sync {
   min-width: 0;
-  height: var(--sidebar-meta-h);
   margin: 0;
   font-size: var(--size-detail);
   line-height: 1.38;
@@ -2071,7 +2666,7 @@ button.account-row[aria-expanded="true"] {
 }
 
 .account-sync[data-state="error"] {
-  color: var(--ds-danger-text);
+  color: var(--danger-text);
 }
 
 .account-sync[data-state="refused"] {
@@ -2080,7 +2675,7 @@ button.account-row[aria-expanded="true"] {
 
 .account-menu-foot {
   flex: none;
-  padding: var(--ds-space-1);
+  padding: var(--ds-space-2);
   border-top: 1px solid var(--separator);
 }
 
@@ -2092,10 +2687,11 @@ button.account-row[aria-expanded="true"] {
   width: 100%;
   height: var(--nav-item-h);
   border: 0;
-  border-radius: var(--ds-radius-xs);
+  border-radius: var(--r-pill);
   background: transparent;
-  padding: 0 var(--ds-space-2);
+  padding: 0 var(--ds-space-3);
   color: var(--text);
+  font-weight: var(--ds-weight-medium);
   text-align: left;
 }
 
@@ -2106,6 +2702,88 @@ button.account-row[aria-expanded="true"] {
 
 .account-sign-out:hover {
   background: var(--control-hover);
+}
+
+/* A narrow window: a wide control goes under its words instead of squeezing them. */
+@media (max-width: 720px) {
+  .row.row-stack {
+    flex-wrap: wrap;
+    row-gap: var(--ds-space-2);
+  }
+
+  .row.row-stack > .row-text,
+  .row.row-stack > .row-title {
+    flex: 1 1 100%;
+  }
+
+  .row.row-stack > .row-title + .menubar-strip {
+    margin-left: 0;
+  }
+
+  .row.row-stack > .segmented {
+    margin-left: auto;
+  }
+}
+
+.row > .segmented,
+.row > .menubar-strip {
+  min-width: 0;
+}
+
+/* A short window: the sidebar's blocks close up so the version line stays in. */
+@media (max-height: 520px) {
+  .brand {
+    padding-bottom: var(--ds-space-3);
+  }
+
+  .sidebar {
+    padding-bottom: var(--ds-space-2);
+  }
+
+  .sidebar-foot {
+    padding-top: var(--ds-space-1);
+  }
+
+  .sidebar-meta {
+    margin-top: 0;
+  }
+
+  .setup-panel {
+    padding: var(--ds-space-4) var(--ds-space-5);
+  }
+
+  .setup-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .setup-icon .ds-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .setup-head {
+    gap: var(--ds-space-3);
+  }
+}
+
+/* The smallest window: the account menu keeps every line without scrolling. */
+@media (max-height: 520px) {
+  .account-menu {
+    --account-set-h: 48px;
+  }
+
+  .account-menu-head {
+    padding-block: var(--ds-space-3);
+  }
+
+  .account-sync-head {
+    margin-top: var(--ds-space-3);
+  }
+
+  .account-menu-body {
+    padding-bottom: var(--ds-space-3);
+  }
 }
 
 /* -- nothing of the browser (guard.js) ---------------------------------------- */
@@ -2143,8 +2821,8 @@ body.ds-desktop {
   padding: var(--ds-space-1);
   background: var(--sheet-bg);
   border: 1px solid var(--group-border);
-  border-radius: var(--radius-group);
-  box-shadow: var(--sheet-shadow);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
   opacity: 0;
   transform: scale(0.97);
   transform-origin: left top;
@@ -2171,7 +2849,7 @@ body.ds-desktop {
   height: 32px;
   padding: 0 var(--ds-space-3);
   border: 0;
-  border-radius: var(--ds-radius-sm);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text);
   text-align: left;

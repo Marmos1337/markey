@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-palette="system" data-tone="graphite" data-shape="compact" data-theme="light">
+<html lang="ru" data-tone="graphite" data-shape="compact" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -86,7 +86,7 @@
         </div>
         <div class="sidebar-meta">
           <span class="sidebar-version" id="version"></span>
-          <span class="update-dot" id="update-dot" title="Есть обновление" hidden>Обновление</span>
+          <button class="update-chip mar-hover mar-press" id="update-dot" type="button" title="Показать, что нового" hidden>Обновление</button>
         </div>
       </div>
     </aside>
@@ -101,18 +101,52 @@
       <div class="pages mk-stack">
         <!-- General -->
         <section class="page mk-layer" data-page="general">
-          <div id="permission" class="banner banner-warn" hidden>
-            <div class="banner-icon" aria-hidden="true"><span data-kit-icon="warning"></span></div>
-            <div class="banner-body">
-              <strong>Разрешите MarKey доступ к клавиатуре</strong>
-              <p>Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите MarKey. Перезапуск не нужен — всё заработает само.</p>
-              <div class="banner-actions">
-                <button id="open-settings" class="btn btn-primary">Открыть настройки</button>
-                <button id="grant" class="btn">Запросить доступ</button>
+          <!-- Without access to the keyboard there is nothing else to show here:
+               the page asks for it, and comes back by itself once it is given. -->
+          <div class="page-face setup" id="permission" hidden>
+            <section class="setup-panel">
+              <div class="setup-head">
+                <span class="setup-icon" aria-hidden="true"><span data-kit-icon="shield"></span></span>
+                <div class="setup-text">
+                  <div class="setup-title-row">
+                    <h2 class="setup-title">Доступ к клавиатуре</h2>
+                    <span class="setup-wait" role="status"><i aria-hidden="true"></i>Доступа пока нет</span>
+                  </div>
+                  <p class="setup-lead">Без него macOS не показывает MarKey, что вы печатаете, и исправлять нечего.</p>
+                </div>
               </div>
-            </div>
+              <ol class="setup-steps">
+                <li class="setup-step">
+                  <span class="how-step">1</span>
+                  <div class="row-text">
+                    <span class="row-title">Откройте Системные настройки</span>
+                    <span class="row-detail">Раздел <span class="setup-path">Конфиденциальность и безопасность → Универсальный доступ</span>.</span>
+                  </div>
+                </li>
+                <li class="setup-step">
+                  <span class="how-step">2</span>
+                  <div class="row-text">
+                    <span class="row-title">Включите MarKey в списке</span>
+                    <span class="row-detail">Если MarKey там уже включён, а доступа нет, удалите его кнопкой «−» и добавьте снова: так бывает после обновления.</span>
+                  </div>
+                </li>
+                <li class="setup-step">
+                  <span class="how-step">3</span>
+                  <div class="row-text">
+                    <span class="row-title">Вернитесь сюда</span>
+                    <span class="row-detail">Перезапуск не нужен — всё заработает само.</span>
+                  </div>
+                </li>
+              </ol>
+              <div class="setup-actions">
+                <button id="open-settings" class="btn btn-primary mar-hover mar-press" type="button">Открыть настройки</button>
+                <button id="grant" class="btn mar-hover mar-press" type="button">Запросить доступ</button>
+              </div>
+            </section>
+            <p class="group-footnote">Остальные разделы можно настроить уже сейчас.</p>
           </div>
 
+          <div class="page-face" id="general-main">
           <div id="no-models" class="banner banner-error" hidden>
             <div class="banner-icon" aria-hidden="true"><span data-kit-icon="alert"></span></div>
             <div class="banner-body">
@@ -122,24 +156,28 @@
           </div>
 
           <section class="hero" id="hero">
-            <div class="hero-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="hero-main">
+              <div class="hero-icon" aria-hidden="true">
+                <svg class="hero-glyph-ready" viewBox="0 0 24 24"><path pathLength="1" d="m4 12 5 5L20 6" /></svg>
+                <svg class="hero-glyph-paused" viewBox="0 0 24 24"><path pathLength="1" d="M9 6v12" /><path pathLength="1" d="M15 6v12" /></svg>
+                <svg class="hero-glyph-locked" viewBox="0 0 24 24"><rect pathLength="1" x="5" y="11" width="14" height="9" rx="2" /><path pathLength="1" d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                <svg class="hero-glyph-alert" viewBox="0 0 24 24"><path pathLength="1" d="M12 6v7" /><path pathLength="1" d="M12 17.5v.01" /></svg>
+              </div>
+              <div class="hero-text">
+                <span class="hero-title" id="hero-title">Исправление включено</span>
+                <span class="hero-detail" id="hero-detail"></span>
+              </div>
+              <label class="switch switch-large" aria-label="Автоматическое исправление">
+                <input type="checkbox" id="enabled" switch />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
             </div>
-            <div class="hero-text">
-              <span class="hero-title" id="hero-title">Исправление включено</span>
-              <span class="hero-detail" id="hero-detail"></span>
+            <div class="stats" id="stats">
+              <div class="stat"><span class="stat-value" id="stat-auto">0</span><span class="stat-label">исправлено само</span></div>
+              <div class="stat"><span class="stat-value" id="stat-manual">0</span><span class="stat-label">переведено клавишей</span></div>
+              <div class="stat"><span class="stat-value" id="stat-undo">0</span><span class="stat-label">отменено</span></div>
             </div>
-            <label class="switch" aria-label="Автоматическое исправление">
-              <input type="checkbox" id="enabled" switch />
-              <span class="switch-track"><span class="switch-thumb"></span></span>
-            </label>
           </section>
-
-          <div class="stats" id="stats">
-            <div class="stat"><span class="stat-value" id="stat-auto">0</span><span class="stat-label">исправлено автоматически</span></div>
-            <div class="stat"><span class="stat-value" id="stat-manual">0</span><span class="stat-label">переведено клавишей</span></div>
-            <div class="stat"><span class="stat-value" id="stat-undo">0</span><span class="stat-label">отменено</span></div>
-          </div>
 
           <h2 class="group-header">Как пользоваться</h2>
           <section class="group how">
@@ -179,6 +217,7 @@
             </div>
           </section>
           <p class="group-footnote">Исправление работает на этом компьютере. Наружу уходит только то, что вы включили сами: слова в облако и запросы к Claude.</p>
+          </div>
         </section>
 
         <!-- Hotkeys -->
@@ -314,7 +353,7 @@
               <input id="abbr-full" class="field" placeholder="спасибо" spellcheck="false" maxlength="500" aria-label="Полный текст" />
               <button class="btn mar-hover mar-press" id="abbr-add" type="submit">Добавить</button>
             </form>
-            <p class="row-error" id="abbr-error" role="alert"></p>
+            <p class="row-error" id="abbr-error" role="alert" data-hint="Сокращение — одно слово без пробелов, замена — любой текст."></p>
             <ul class="abbr-list" id="abbr-list"></ul>
             <div class="empty" id="abbr-empty">
               <span class="empty-icon" aria-hidden="true"><span data-kit-icon="edit"></span></span>
@@ -328,7 +367,7 @@
         <section class="page mk-layer" data-page="advanced">
           <h2 class="group-header group-header-first">Исправление</h2>
           <section class="group">
-            <div class="row">
+            <div class="row row-stack">
               <div class="row-text">
                 <span class="row-title">Уверенность</span>
                 <span class="row-detail" id="sensitivity-hint"></span>
@@ -402,7 +441,7 @@
                 <button class="mar-hover mar-press" data-value="layout" role="radio">Раскладка</button>
               </div>
             </div>
-            <div class="row" id="menu-size-row">
+            <div class="row row-stack" id="menu-size-row">
               <span class="row-title">Размер</span>
               <span class="menubar-strip" aria-hidden="true"><canvas id="menu-preview" width="120" height="44"></canvas></span>
               <div class="segmented" id="menu-size" role="radiogroup" aria-label="Размер значка">

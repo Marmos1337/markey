@@ -47,7 +47,7 @@ const EXTRA_HOTKEYS = [
 ];
 
 const WINDOWS_NAMES = {
-  right_command: ["⊞", "Правый Win", "правый Win"],
+  right_command: ["Win", "Правый Win", "правый Win"],
   right_option: ["Alt", "Правый Alt", "правый Alt"],
   right_shift: ["⇧", "Правый Shift", "правый Shift"],
   right_control: ["Ctrl", "Правый Ctrl", "правый Ctrl"],
@@ -78,11 +78,11 @@ const NATIVE = {
 
 const STATUS = {
   ready: ["Исправление включено", "Работает во всех приложениях, кроме исключённых."],
-  paused: ["Исправление на паузе", "MarKey ничего не исправляет. Включите переключателем справа."],
+  paused: ["Исправление на паузе", "Ничего не исправляет. Включите переключателем."],
   permission: ["Нужен доступ", "Без Универсального доступа MarKey не видит клавиатуру."],
   starting: ["Запускается…", "Подключение к клавиатуре."],
   secure_input: ["Поле пароля", "Пока активен ввод пароля, MarKey ничего не трогает."],
-  unstable: ["Система отключает перехват", "macOS несколько раз за минуту выключала перехват клавиатуры. MarKey включает его снова; подробности — в журнале."],
+  unstable: ["Система отключает перехват", "macOS выключает перехват, MarKey включает снова."],
 };
 
 /** Last snapshot from Rust; the basis for every save. */
@@ -144,7 +144,9 @@ const CASCADE_ROWS = ":scope > .row, :scope > form, :scope > ul:not(#excluded-ap
 /** Everything on a page that arrives on its own, in reading order. */
 function cascadeTargets(pageEl) {
   const targets = [];
-  for (const child of pageEl.children) {
+  // A page with two faces (asking for access, the page itself) cascades the one on show.
+  const children = [...pageEl.children].flatMap((child) => (child.matches(".page-face") ? (child.hidden ? [] : [...child.children]) : [child]));
+  for (const child of children) {
     if (child.hidden) continue;
     const rows = child.matches(".group") ? [...child.querySelectorAll(CASCADE_ROWS)].filter((row) => !row.hidden) : [];
     if (rows.length) {
@@ -433,7 +435,10 @@ function renderStatus() {
   swapText($("hero-title"), title);
   swapText($("hero-detail"), detail);
   $("enabled").checked = state.config.enabled;
-  $("permission").hidden = state.has_permission || state.platform !== "macos";
+  // Without access the first page is the request for it, and nothing else.
+  const asking = !state.has_permission && state.platform === "macos";
+  $("permission").hidden = !asking;
+  $("general-main").hidden = asking;
   const brand = $("brand-status");
   brand.dataset.state = code;
   swapText(brand.querySelector("span"), {
@@ -1305,6 +1310,11 @@ function openUpdate(update) {
   openSheet($("update-dialog"));
 }
 
+// The capsule in the corner brings the sheet back after Esc.
+$("update-dot").addEventListener("click", () => {
+  if (state?.update) openUpdate(state.update);
+});
+
 $("update-lang").addEventListener("click", (e) => {
   const value = e.target.closest("button")?.dataset.value;
   if (!value || !state.update) return;
@@ -1494,7 +1504,7 @@ function renderAccount() {
 
   // The layer's own fade covers this change; animating the label as well left
   // it hidden in Chromium 156.
-  $("account-pending").textContent = account.via === "browser" ? "Ждём браузер…" : "Ждём MarHub…";
+  $("account-pending").textContent = "Ждём вход…";
 
   const message = ACCOUNT_ERRORS[account.error] ?? "";
   const error = $("account-error");
@@ -1796,11 +1806,6 @@ async function reloadConfig() {
 }
 
 // -- startup ----------------------------------------------------------------
-
-// WebKit draws a real system switch for <input type="checkbox" switch>.
-if ("switch" in document.createElement("input")) {
-  document.documentElement.dataset.nativeSwitch = "on";
-}
 
 // The preview is drawn in the menu bar's ink colour, which follows the theme.
 window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
