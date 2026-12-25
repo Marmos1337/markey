@@ -3113,7 +3113,6 @@ dependencies = [
  "aes-gcm",
  "anyhow",
  "base64 0.22.1",
- "core-foundation",
  "dirs 6.0.0",
  "env_filter",
  "getrandom 0.3.4",

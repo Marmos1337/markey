@@ -1,11 +1,11 @@
-//! Where the MarMic ID session is kept: a sealed file in
-//! `config_dir()/secrets/`.
+//! Sealed files in `config_dir()/secrets/`: the MarMic ID session and, on
+//! macOS, the Anthropic API key ([`crate::secrets`]).
 //!
 //! macOS: AES-256-GCM with a random key in a file beside it. Windows: DPAPI for
-//! the current user. Not the Keychain, even though the Anthropic key lives
-//! there ([`crate::secrets`]): builds are signed ad hoc, so every update is a
-//! new identity to macOS and the Keychain would ask «Разрешить» after each one,
-//! and this session is read at every launch, unlike a key the user pasted once.
+//! the current user. Never the Keychain: builds are signed ad hoc, so every
+//! update is a new identity to macOS and the Keychain would ask for the login
+//! password after each one. `scripts/no-keychain.sh` fails a Mac build that
+//! calls it.
 //!
 //! The key beside the file does not protect against something running as the
 //! user. It keeps the tokens out of backups (the folder is excluded from Time
@@ -26,24 +26,69 @@ pub trait SealedStore: Send + Sync {
     fn clear(&self) -> Result<(), String>;
 }
 
-/// The platform's sealed file.
+/// What a sealed file holds. Each kind has its own file, its own key and its
+/// own binding, so one can neither be read as the other nor lose its key to it.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[derive(Clone, Copy)]
+pub struct Kind {
+    file: &'static str,
+    #[cfg(target_os = "macos")]
+    key_file: &'static str,
+    /// Binds the ciphertext to its purpose.
+    #[cfg(target_os = "macos")]
+    aad: &'static [u8],
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+const ACCOUNT: Kind = Kind {
+    file: "account.sealed",
+    #[cfg(target_os = "macos")]
+    key_file: "account.key",
+    #[cfg(target_os = "macos")]
+    aad: b"markey-account\0v1",
+};
+
+#[cfg(target_os = "macos")]
+const API_KEY: Kind = Kind {
+    file: "anthropic.sealed",
+    key_file: "anthropic.key",
+    aad: b"markey-anthropic-key\0v1",
+};
+
+/// The sealed file of the account session.
 pub fn system() -> Arc<dyn SealedStore> {
     #[cfg(target_os = "macos")]
     {
-        let dir = secrets_dir();
-        Arc::new(file::FileStore::new(
-            dir.clone(),
-            macos::KeyFile::new(dir, macos::exclude_from_backup),
-        ))
+        sealed_file(ACCOUNT)
     }
     #[cfg(target_os = "windows")]
     {
-        Arc::new(file::FileStore::new(secrets_dir(), windows::Dpapi))
+        Arc::new(file::FileStore::new(
+            secrets_dir(),
+            ACCOUNT.file,
+            windows::Dpapi,
+        ))
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         Arc::new(MemoryStore::default())
     }
+}
+
+/// The sealed file of the Anthropic API key.
+#[cfg(target_os = "macos")]
+pub fn api_key() -> Arc<dyn SealedStore> {
+    sealed_file(API_KEY)
+}
+
+#[cfg(target_os = "macos")]
+fn sealed_file(kind: Kind) -> Arc<dyn SealedStore> {
+    let dir = secrets_dir();
+    Arc::new(file::FileStore::new(
+        dir.clone(),
+        kind.file,
+        macos::KeyFile::new(dir, kind, macos::exclude_from_backup),
+    ))
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -58,7 +103,6 @@ mod file {
     use std::path::{Path, PathBuf};
 
     const MAGIC: &[u8] = b"MKSEAL1\0";
-    const FILE_NAME: &str = "account.sealed";
     /// A session with its largest avatar is well under this; anything bigger
     /// is not a file of ours.
     const MAX_FILE: u64 = 4 * 1024 * 1024;
@@ -82,16 +126,17 @@ mod file {
 
     pub struct FileStore<C> {
         dir: PathBuf,
+        name: &'static str,
         cipher: C,
     }
 
     impl<C: Cipher> FileStore<C> {
-        pub fn new(dir: PathBuf, cipher: C) -> FileStore<C> {
-            FileStore { dir, cipher }
+        pub fn new(dir: PathBuf, name: &'static str, cipher: C) -> FileStore<C> {
+            FileStore { dir, name, cipher }
         }
 
         fn path(&self) -> PathBuf {
-            self.dir.join(FILE_NAME)
+            self.dir.join(self.name)
         }
 
         /// `Ok(None)` when there is simply no file; an error is a file that
@@ -114,7 +159,7 @@ mod file {
             match self.read() {
                 Ok(found) => found,
                 Err(class) => {
-                    log::warn!("the stored account session cannot be read ({class})");
+                    log::warn!("{} cannot be read ({class})", self.name);
                     None
                 }
             }
@@ -139,20 +184,19 @@ mod file {
 #[cfg(target_os = "macos")]
 mod macos {
     use super::file::{read_regular, Cipher};
+    use super::Kind;
     use crate::private_files::{atomic_write, ensure_private_dir};
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     use aes_gcm::{Aes256Gcm, Nonce};
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
 
-    const KEY_FILE: &str = "account.key";
     const KEY_LEN: usize = 32;
     const NONCE_LEN: usize = 12;
-    /// Binds the ciphertext to its purpose.
-    const AAD: &[u8] = b"markey-account\0v1";
 
     pub struct KeyFile {
         dir: PathBuf,
+        kind: Kind,
         exclude: fn(&Path),
         /// Two first saves at once would each make a key, and whatever was
         /// sealed with the losing one could never be opened.
@@ -160,35 +204,46 @@ mod macos {
     }
 
     /// The key sits beside the sealed file, so the two must never land in a
-    /// backup together. Sticky: it stays with the folder.
+    /// backup together. Sticky, it stays with the folder; still asked for once
+    /// in every run, because it may have failed before or a restored folder may
+    /// have lost it. On its own thread: `tmutil` can take its time.
     pub fn exclude_from_backup(dir: &Path) {
-        let done = std::process::Command::new("/usr/bin/tmutil")
-            .arg("addexclusion")
-            .arg(dir)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-        if !done.is_ok_and(|status| status.success()) {
-            log::warn!("could not exclude the secrets folder from Time Machine");
-        }
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        let dir = dir.to_path_buf();
+        ONCE.call_once(|| {
+            std::thread::spawn(move || {
+                let done = std::process::Command::new("/usr/bin/tmutil")
+                    .arg("addexclusion")
+                    .arg(&dir)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+                if !done.is_ok_and(|status| status.success()) {
+                    log::warn!("could not exclude the secrets folder from Time Machine");
+                }
+            });
+        });
     }
 
     impl KeyFile {
-        pub fn new(dir: PathBuf, exclude: fn(&Path)) -> KeyFile {
+        pub fn new(dir: PathBuf, kind: Kind, exclude: fn(&Path)) -> KeyFile {
             KeyFile {
                 dir,
+                kind,
                 exclude,
                 creating: Mutex::new(()),
             }
         }
 
         fn path(&self) -> PathBuf {
-            self.dir.join(KEY_FILE)
+            self.dir.join(self.kind.key_file)
         }
 
         fn read(&self) -> Option<Vec<u8>> {
-            read_regular(&self.path()).filter(|key| key.len() == KEY_LEN)
+            let key = read_regular(&self.path()).filter(|key| key.len() == KEY_LEN)?;
+            (self.exclude)(&self.dir);
+            Some(key)
         }
 
         fn read_or_create(&self) -> Result<Vec<u8>, String> {
@@ -216,7 +271,7 @@ mod macos {
                     Nonce::from_slice(&nonce),
                     Payload {
                         msg: plain,
-                        aad: AAD,
+                        aad: self.kind.aad,
                     },
                 )
                 .map_err(|e| e.to_string())?;
@@ -237,7 +292,7 @@ mod macos {
                     Nonce::from_slice(nonce),
                     Payload {
                         msg: body,
-                        aad: AAD,
+                        aad: self.kind.aad,
                     },
                 )
                 .map_err(|_| "decrypt")
@@ -363,12 +418,17 @@ mod tests {
 
     const SECRET: &[u8] = b"refresh-token-do-not-leak";
 
-    fn store(dir: &Path) -> file::FileStore<macos::KeyFile> {
+    fn store_of(dir: &Path, kind: Kind) -> file::FileStore<macos::KeyFile> {
         fn no_backup_change(_: &Path) {}
         file::FileStore::new(
             dir.to_path_buf(),
-            macos::KeyFile::new(dir.to_path_buf(), no_backup_change),
+            kind.file,
+            macos::KeyFile::new(dir.to_path_buf(), kind, no_backup_change),
         )
+    }
+
+    fn store(dir: &Path) -> file::FileStore<macos::KeyFile> {
+        store_of(dir, ACCOUNT)
     }
 
     fn sealed(dir: &Path) -> PathBuf {
@@ -404,6 +464,27 @@ mod tests {
         assert_eq!(mode(&dir), 0o700);
         assert_eq!(mode(&sealed(&dir)), 0o600);
         assert_eq!(mode(&dir.join("account.key")), 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_api_key_and_the_session_do_not_share_anything() {
+        let dir = crate::testing::temp_dir("sealed-kinds");
+        let (session, key) = (store(&dir), store_of(&dir, API_KEY));
+        session.save(SECRET).unwrap();
+        key.save(b"sk-ant-test").unwrap();
+        assert_eq!(session.load().as_deref(), Some(SECRET));
+        assert_eq!(key.load().as_deref(), Some(&b"sk-ant-test"[..]));
+
+        // Even with the same key bytes one is never taken for the other.
+        std::fs::copy(dir.join("account.key"), dir.join("anthropic.key")).unwrap();
+        std::fs::copy(sealed(&dir), dir.join("anthropic.sealed")).unwrap();
+        assert_eq!(key.read(), Err("decrypt"));
+
+        // Clearing the key leaves the session alone.
+        key.clear().unwrap();
+        assert_eq!(key.load(), None);
+        assert_eq!(session.load().as_deref(), Some(SECRET));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

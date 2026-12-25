@@ -378,7 +378,7 @@ async function pollLiveFields() {
 
 /** Where the API key is kept, in words. */
 function keyStore() {
-  return state?.platform === "windows" ? "в Диспетчере учётных данных" : "в Связке ключей";
+  return state?.platform === "windows" ? "в Диспетчере учётных данных" : "в зашифрованном файле на этом Mac";
 }
 
 /** Words that differ between the Mac and Windows. */
@@ -1086,7 +1086,9 @@ function renderAdvanced() {
   $("ai-status").textContent = !c.ai_assist
     ? ""
     : !state.assist_active
-      ? "Без API-ключа не работает."
+      ? state.platform === "windows" || state.has_api_key
+        ? "Без API-ключа не работает."
+        : "Без API-ключа не работает. Если вы вводили ключ до версии 0.3.5, введите его ещё раз."
       : state.assist_learned > 0
         ? `Решено спорных слов: ${state.assist_learned}.`
         : "Ждёт слова, которое локальная модель не смогла решить.";

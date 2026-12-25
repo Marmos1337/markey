@@ -20,11 +20,15 @@ const LEGACY_APP_ID: &str = "app.rekey.desktop";
 pub struct Settings {
     pub config: Config,
     /// Anthropic API key for the optional assist, held in memory only. It is
-    /// kept in the Keychain / Credential Manager ([`crate::secrets`]) and never
+    /// kept in a sealed file / Credential Manager ([`crate::secrets`]) and never
     /// written to the settings file; it is still *read* from the file, so a key
     /// left there by an older build can be moved out.
     #[serde(skip_serializing)]
     pub api_key: String,
+    /// Secure storage refused the key found in the file, so the file is still
+    /// its only copy: saving keeps it there until the move works.
+    #[serde(skip)]
+    pub key_in_file: bool,
     pub launch_at_login: bool,
     /// Which build last wrote these settings; see [`SETTINGS_VERSION`].
     pub version: u32,
@@ -156,6 +160,7 @@ impl Settings {
                 log::warn!("cannot move the API key into secure storage ({e}); keeping it for now");
                 make_private(&path);
                 settings.api_key = found;
+                settings.key_in_file = true;
             }
         }
         settings
@@ -246,12 +251,19 @@ impl Settings {
         self.save_to(&Paths::system())
     }
 
-    /// Never contains the API key (`skip_serializing`), and the file is 0600.
+    /// The file is 0600 and never contains the API key, except one that secure
+    /// storage has refused so far ([`Settings::key_in_file`]).
     pub fn save_to(&self, paths: &Paths) -> std::io::Result<()> {
         if let Some(dir) = paths.current.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let text = serde_json::to_string_pretty(self)?;
+        let text = if self.key_in_file && !self.api_key.is_empty() {
+            let mut value = serde_json::to_value(self)?;
+            value["api_key"] = self.api_key.clone().into();
+            serde_json::to_string_pretty(&value)?
+        } else {
+            serde_json::to_string_pretty(self)?
+        };
         // Write beside and rename, so a crash mid-write never leaves a
         // truncated settings file behind.
         let tmp = paths.tmp();
@@ -514,7 +526,9 @@ mod migration_tests {
         };
         let settings = Settings::load_from(&paths, &store);
         assert_eq!(settings.api_key, KEY);
-        // Left in place, to be moved next time, but private.
+        // Left in place, to be moved next time, but private; also after the
+        // save every start does.
+        settings.save_to(&paths).unwrap();
         assert!(std::fs::read_to_string(&paths.current)
             .unwrap()
             .contains(KEY));
@@ -528,6 +542,31 @@ mod migration_tests {
                 & 0o777;
             assert_eq!(mode, 0o600);
         }
+        // Once the store works, the key moves and the file is clean.
+        let works = MemoryStore::default();
+        let settings = Settings::load_from(&paths, &works);
+        assert_eq!(settings.api_key, KEY);
+        assert_eq!(works.get().unwrap().as_deref(), Some(KEY));
+        settings.save_to(&paths).unwrap();
+        assert!(!everything(&paths).contains(KEY));
+        let _ = std::fs::remove_dir_all(paths.current.parent().unwrap());
+    }
+
+    #[test]
+    fn a_key_from_the_rekey_era_survives_a_refusing_store() {
+        let paths = temp_paths("refuse-legacy");
+        std::fs::write(&paths.legacy, format!(r#"{{"api_key":"{KEY}"}}"#)).unwrap();
+        let refuses = MemoryStore {
+            fail: true,
+            ..MemoryStore::default()
+        };
+        Settings::load_from(&paths, &refuses)
+            .save_to(&paths)
+            .unwrap();
+        let works = MemoryStore::default();
+        let settings = Settings::load_from(&paths, &works);
+        assert_eq!(settings.api_key, KEY);
+        assert!(!everything(&paths).contains(KEY));
         let _ = std::fs::remove_dir_all(paths.current.parent().unwrap());
     }
 

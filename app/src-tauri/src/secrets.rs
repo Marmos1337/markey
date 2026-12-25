@@ -1,11 +1,17 @@
-//! Where the Anthropic API key lives: the macOS Keychain or the Windows
-//! Credential Manager, never the settings file.
+//! Where the Anthropic API key lives: a sealed file on macOS
+//! ([`crate::sealed`]), the Credential Manager on Windows, never the settings
+//! file.
+//!
+//! Not the macOS Keychain: up to 0.3.4 the key was there, and after an update
+//! the system asked for the login password at every start. The old item is
+//! neither read nor removed, because either could bring that window up; the
+//! key has to be entered once more.
 //!
 //! Older builds kept the key in `settings.json`, readable by any process of
 //! the user. [`crate::settings`] moves it here on first launch and rewrites
 //! the file without it.
 
-/// One secret, stored by the OS.
+/// One secret, stored outside the settings file.
 pub trait SecretStore: Send + Sync {
     /// The stored key, or `None` when there is none.
     fn get(&self) -> Result<Option<String>, String>;
@@ -15,16 +21,18 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self) -> Result<(), String>;
 }
 
-/// Keychain service / credential target name.
+/// Credential target name.
+#[cfg(target_os = "windows")]
 pub const SERVICE: &str = "com.marmos.markey";
-/// Keychain account: what the secret is.
+/// What the secret is.
+#[cfg(target_os = "windows")]
 pub const ACCOUNT: &str = "anthropic-api-key";
 
 /// The platform's own store.
 pub fn system() -> Box<dyn SecretStore> {
     #[cfg(target_os = "macos")]
     {
-        Box::new(macos::Keychain)
+        Box::new(SealedKey(crate::sealed::api_key()))
     }
     #[cfg(target_os = "windows")]
     {
@@ -54,122 +62,24 @@ impl SecretStore for Unavailable {
     }
 }
 
+/// The key in its sealed file.
 #[cfg(target_os = "macos")]
-mod macos {
-    use super::{SecretStore, ACCOUNT, SERVICE};
-    use core_foundation::base::{CFType, CFTypeRef, TCFType};
-    use core_foundation::boolean::CFBoolean;
-    use core_foundation::data::{CFData, CFDataRef};
-    use core_foundation::dictionary::CFDictionary;
-    use core_foundation::string::{CFString, CFStringRef};
+struct SealedKey(std::sync::Arc<dyn crate::sealed::SealedStore>);
 
-    type OSStatus = i32;
-    const ERR_SEC_SUCCESS: OSStatus = 0;
-    const ERR_SEC_ITEM_NOT_FOUND: OSStatus = -25300;
-    const ERR_SEC_DUPLICATE_ITEM: OSStatus = -25299;
-
-    #[link(name = "Security", kind = "framework")]
-    unsafe extern "C" {
-        static kSecClass: CFStringRef;
-        static kSecClassGenericPassword: CFStringRef;
-        static kSecAttrService: CFStringRef;
-        static kSecAttrAccount: CFStringRef;
-        static kSecValueData: CFStringRef;
-        static kSecReturnData: CFStringRef;
-        static kSecMatchLimit: CFStringRef;
-        static kSecMatchLimitOne: CFStringRef;
-        static kSecAttrAccessible: CFStringRef;
-        static kSecAttrAccessibleWhenUnlockedThisDeviceOnly: CFStringRef;
-        fn SecItemCopyMatching(query: CFTypeRef, result: *mut CFTypeRef) -> OSStatus;
-        fn SecItemAdd(attributes: CFTypeRef, result: *mut CFTypeRef) -> OSStatus;
-        fn SecItemUpdate(query: CFTypeRef, attributes: CFTypeRef) -> OSStatus;
-        fn SecItemDelete(query: CFTypeRef) -> OSStatus;
+#[cfg(target_os = "macos")]
+impl SecretStore for SealedKey {
+    fn get(&self) -> Result<Option<String>, String> {
+        self.0
+            .load()
+            .map(String::from_utf8)
+            .transpose()
+            .map_err(|_| "the stored key is not text".to_string())
     }
-
-    pub struct Keychain;
-
-    fn s(r: CFStringRef) -> CFString {
-        unsafe { CFString::wrap_under_get_rule(r) }
+    fn set(&self, value: &str) -> Result<(), String> {
+        self.0.save(value.as_bytes())
     }
-
-    /// The pairs that identify MarKey's item.
-    fn identity() -> Vec<(CFString, CFType)> {
-        unsafe {
-            vec![
-                (s(kSecClass), s(kSecClassGenericPassword).as_CFType()),
-                (s(kSecAttrService), CFString::new(SERVICE).as_CFType()),
-                (s(kSecAttrAccount), CFString::new(ACCOUNT).as_CFType()),
-            ]
-        }
-    }
-
-    fn dict(pairs: Vec<(CFString, CFType)>) -> CFDictionary<CFString, CFType> {
-        CFDictionary::from_CFType_pairs(&pairs)
-    }
-
-    fn failed(what: &str, status: OSStatus) -> String {
-        format!("Keychain {what} failed (OSStatus {status})")
-    }
-
-    impl SecretStore for Keychain {
-        fn get(&self) -> Result<Option<String>, String> {
-            let mut pairs = identity();
-            unsafe {
-                pairs.push((s(kSecReturnData), CFBoolean::true_value().as_CFType()));
-                pairs.push((s(kSecMatchLimit), s(kSecMatchLimitOne).as_CFType()));
-            }
-            let query = dict(pairs);
-            let mut out: CFTypeRef = std::ptr::null();
-            let status = unsafe { SecItemCopyMatching(query.as_CFTypeRef(), &mut out) };
-            match status {
-                ERR_SEC_SUCCESS if !out.is_null() => {
-                    let data = unsafe { CFData::wrap_under_create_rule(out as CFDataRef) };
-                    String::from_utf8(data.bytes().to_vec())
-                        .map(Some)
-                        .map_err(|_| "the stored key is not text".to_string())
-                }
-                ERR_SEC_SUCCESS | ERR_SEC_ITEM_NOT_FOUND => Ok(None),
-                other => Err(failed("read", other)),
-            }
-        }
-
-        fn set(&self, value: &str) -> Result<(), String> {
-            let data = CFData::from_buffer(value.as_bytes());
-            let mut attributes = identity();
-            attributes.push((unsafe { s(kSecValueData) }, data.as_CFType()));
-            // Readable only while the Mac is unlocked, and never synced or
-            // restored onto another machine.
-            attributes.push(unsafe {
-                (
-                    s(kSecAttrAccessible),
-                    s(kSecAttrAccessibleWhenUnlockedThisDeviceOnly).as_CFType(),
-                )
-            });
-            let status =
-                unsafe { SecItemAdd(dict(attributes).as_CFTypeRef(), std::ptr::null_mut()) };
-            match status {
-                ERR_SEC_SUCCESS => Ok(()),
-                ERR_SEC_DUPLICATE_ITEM => {
-                    let change = dict(vec![(unsafe { s(kSecValueData) }, data.as_CFType())]);
-                    let status = unsafe {
-                        SecItemUpdate(dict(identity()).as_CFTypeRef(), change.as_CFTypeRef())
-                    };
-                    if status == ERR_SEC_SUCCESS {
-                        Ok(())
-                    } else {
-                        Err(failed("update", status))
-                    }
-                }
-                other => Err(failed("write", other)),
-            }
-        }
-
-        fn delete(&self) -> Result<(), String> {
-            match unsafe { SecItemDelete(dict(identity()).as_CFTypeRef()) } {
-                ERR_SEC_SUCCESS | ERR_SEC_ITEM_NOT_FOUND => Ok(()),
-                other => Err(failed("delete", other)),
-            }
-        }
+    fn delete(&self) -> Result<(), String> {
+        self.0.clear()
     }
 }
 
@@ -273,5 +183,30 @@ impl SecretStore for MemoryStore {
     fn delete(&self) -> Result<(), String> {
         *self.value.lock().unwrap() = None;
         Ok(())
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use crate::sealed::{MemoryStore as Sealed, SealedStore};
+
+    #[test]
+    fn the_key_goes_through_the_sealed_file() {
+        let file = std::sync::Arc::new(Sealed::default());
+        let store = SealedKey(file.clone());
+        assert_eq!(store.get(), Ok(None));
+        store.set("sk-ant-test").unwrap();
+        assert_eq!(file.load().as_deref(), Some(&b"sk-ant-test"[..]));
+        assert_eq!(store.get(), Ok(Some("sk-ant-test".into())));
+        store.delete().unwrap();
+        assert_eq!(store.get(), Ok(None));
+
+        // A file that is not text is a reason to say so, never to use it.
+        file.save(&[0xff, 0xfe]).unwrap();
+        assert!(store.get().is_err());
+        // A disk that refuses is told to the caller.
+        file.fail.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(store.set("other").is_err());
     }
 }

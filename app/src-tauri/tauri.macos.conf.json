@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": {
+      "script": "sh scripts/no-keychain.sh --tauri markey",
+      "cwd": "../.."
+    }
+  }
+}

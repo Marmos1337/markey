@@ -438,7 +438,7 @@ fn apply_config(
         next.config = config.clone();
         if let Some(key) = api_key {
             let key = key.trim().to_string();
-            // Into the Keychain / Credential Manager; the settings file never
+            // Into the sealed file / Credential Manager; the settings file never
             // holds it (see secrets.rs).
             if key.is_empty() {
                 secrets::system().delete()?;
@@ -446,6 +446,7 @@ fn apply_config(
                 secrets::system().set(&key)?;
             }
             next.api_key = key;
+            next.key_in_file = false;
         }
         if let Some(launch) = launch_at_login {
             next.launch_at_login = launch;
